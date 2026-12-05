@@ -9,6 +9,7 @@
     <meta property="og:url" content="https://colorcoordinates.xyz/playground.html">
     <meta property="og:type" content="website">
     <meta property="og:title" content="color coordinates.XYZ">
+    <meta property="og:site_name" content="color coordinates.XYZ">
     <meta property="og:description" content="What makes colors work together? Follow a curve through color space, then bend it to make a palette of your own.">
     <meta property="og:image" content="https://colorcoordinates.xyz/social-preview.jpg">
     <meta property="og:image:width" content="1200">
@@ -16,6 +17,8 @@
     <meta property="og:image:alt" content="Color Coordinates in large type beside a close-up of a pink-to-blue curve on a dark grid.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="color coordinates.XYZ">
+    <meta name="twitter:description" content="What makes colors work together? Follow a curve through color space, then bend it to make a palette of your own.">
+    <meta name="twitter:image" content="https://colorcoordinates.xyz/social-preview.jpg">
     <title>Color Coordinates</title>
     <script>
       const view = new URLSearchParams(location.search).get('view');
@@ -24,8 +27,10 @@
         document.documentElement.dataset.guided = '';
       }
     </script>
-    <link rel="stylesheet" href="story.css?v=original-welcome">
+    <link rel="stylesheet" href="story.css?v=welcome-overflow">
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
     <link rel="stylesheet" href="studio.css?v=share-other-options" />
   </head>
   <body>
@@ -313,6 +318,6 @@
       </div>
     </dialog>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=story-wheel"></script>
+    <script type="module" src="studio.mjs?v=site-assets"></script>
   </body>
 </html>

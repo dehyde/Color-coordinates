@@ -290,6 +290,7 @@ html[data-opening] #essay, html[data-opening] main { pointer-events: none; }
   position: absolute;
   inset: 0 0 auto;
   height: calc(var(--entrance-height) + 100dvh);
+  overflow-x: clip;
   pointer-events: none;
 }
 .essay-opening-position #welcome {

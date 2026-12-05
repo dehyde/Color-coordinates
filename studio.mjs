@@ -422,7 +422,7 @@ function updateSwatchHighlight() {
   schedule();
 }
 const swatches = [];
-const drawPaletteMark = createPaletteMark(document.querySelector('.mark'), document.querySelector('link[rel="icon"]'));
+const drawPaletteMark = createPaletteMark(document.querySelector('.mark'), document.querySelector('link[rel="icon"][type="image/svg+xml"]'));
 let manualStart = null;
 const editor = createEndpointEditor(byId('endpoint-editor'), (rgb) => {
   if (rgb.every((v, i) => v === state.controls[state.selected][i])) return;

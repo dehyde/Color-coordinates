@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#161616">
+  <title>Page not found | Color Coordinates</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <style>
+    @font-face {
+      font-family: 'Nunito Sans';
+      src: url('/fonts/nunito-sans-latin-variable.woff2') format('woff2');
+      font-weight: 200 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Averia Serif Libre';
+      src: url('/fonts/averia-serif-libre-400.woff2') format('woff2');
+      font-display: swap;
+    }
+    body {
+      margin: 0;
+      background: #161616;
+      color: #eae8e5;
+      color-scheme: dark;
+      font: 16px/1.55 'Nunito Sans', sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      min-height: 64px;
+      padding: 0 clamp(16px, 3vw, 28px);
+      border-bottom: 1px solid #ffffff16;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: inherit;
+      font-size: 20px;
+      font-weight: 730;
+      letter-spacing: -1px;
+      text-decoration: none;
+    }
+    main { max-width: 36rem; margin: clamp(64px, 16vh, 160px) auto 48px; padding: 0 24px; }
+    h1 { margin: 0; font: 400 clamp(32px, 6vw, 48px)/1.08 'Averia Serif Libre', Georgia, serif; }
+    p { margin: 14px 0; color: #c2bfbd; }
+    a { color: #f8f8f8; text-underline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" aria-label="Color Coordinates">
+      <img src="/favicon.svg" width="34" height="36" alt="">color coordinates.XYZ
+    </a>
+  </header>
+  <main>
+    <h1>Page not found</h1>
+    <p>This page may have moved.</p>
+    <a href="/playground.html">Back to the playground</a>
+  </main>
+</body>
+</html>
