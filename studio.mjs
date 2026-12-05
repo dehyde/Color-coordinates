@@ -1190,7 +1190,6 @@ function openStoryEntrance() {
   const options = { signal: listeners.signal };
   let miniLayout, pendingEntry = 0, idleFrame = 0, lastTick = 0, heroElapsed = 0;
   let focusOnArrival = false, atStory = false;
-  const title = heading.textContent.trim();
   const translateAndScale = (x, y, scale = 1) => 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
 
   entrance.hidden = false;
@@ -1286,7 +1285,6 @@ function openStoryEntrance() {
     else drawPaletteMark(paletteSamples.map(sample => hex(sample.rgb)));
     if (begin && !motion.matches && !document.hidden && !idleFrame) idleFrame = requestAnimationFrame(animateHero);
     for (const chapter of chapters) chapter.inert = !finished;
-    document.title = finished ? 'Color Coordinates Story' : title;
     if (finished && focusOnArrival) {
       focusOnArrival = false;
       byId('essay-start').focus({ preventScroll: true });

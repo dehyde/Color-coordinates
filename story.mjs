@@ -259,7 +259,6 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
     delete root.dataset.guided;
     main.inert = false;
     workbench.inert = palette.inert = countControls.inert = false;
-    document.title = 'Color Coordinates Playground';
     history.replaceState(null, '', direct ? 'playground.html' : 'playground.html?from=story');
     const visiblePalette = swipeSource && view.showPair === 1 ? view : null;
     const finishedControls = previousChapter >= chapterIndices.get('routes') ? activeControls : [pair[0], ...targets, pair[1]];
