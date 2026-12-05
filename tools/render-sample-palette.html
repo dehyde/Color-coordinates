@@ -11,16 +11,23 @@
   <script type="module">
     import { homeCamera } from '../camera.mjs?v=curve-routes';
     import { fromHex, hex, palettePositions, samplePaletteCurve, spaces } from '../model.mjs?v=no-hue-badge';
-    import { createPaletteImage } from '../palette-image.mjs?v=portrait-volume';
+    import { createPaletteImage } from '../palette-image.mjs?v=palette-name';
+    import { generatePaletteName } from '../palette-name.mjs';
 
-    await document.fonts.load('730 36px "Nunito Sans"');
+    await Promise.all([
+      document.fonts.load('600 30px "Nunito Sans"'),
+      document.fonts.load('400 62px "Averia Serif Libre"'),
+    ]);
     const controls = ['#EE607D', '#FFF08D', '#843DDA', '#58CBEA'].map(fromHex);
     const space = spaces.rgb;
     const path = samplePaletteCurve(controls, space, 161);
     const samples = samplePaletteCurve(controls, space, 5, palettePositions(5, 0));
-    const file = createPaletteImage(samples.map(sample => hex(sample.rgb)), {
+    const colors = samples.map(sample => hex(sample.rgb));
+    const name = generatePaletteName(colors);
+    const file = createPaletteImage(colors, {
       space, drawingSpace: space, controls, freeHandles: [], path, samples, camera: homeCamera(),
-    });
+    }, name);
+    document.querySelector('#preview').alt = name + ' portrait palette export';
     const url = URL.createObjectURL(file);
     document.querySelector('#preview').src = url;
     const download = document.querySelector('#download');

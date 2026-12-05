@@ -26,7 +26,7 @@
     </script>
     <link rel="stylesheet" href="story.css?v=original-welcome">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-    <link rel="stylesheet" href="studio.css?v=original-welcome" />
+    <link rel="stylesheet" href="studio.css?v=palette-name" />
   </head>
   <body>
     <header class="top">
@@ -48,6 +48,10 @@
           <summary>Share</summary>
           <div class="export-menu">
             <button type="button" data-export="link">Copy editable link</button>
+            <label class="palette-image-name">
+              Palette name
+              <input id="palette-image-name" type="text" maxlength="48" autocomplete="off">
+            </label>
             <button type="button" data-export="image">Share image</button>
             <button type="button" data-export="png">Download palette PNG</button>
           </div>
@@ -290,6 +294,6 @@
       </div>
     </aside>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=portrait-volume"></script>
+    <script type="module" src="studio.mjs?v=palette-name"></script>
   </body>
 </html>

@@ -93,7 +93,7 @@ function drawSwatches(ctx, colors) {
     const count = Math.min(columns, colors.length - row * columns);
     const rowWidth = count * swatchWidth + (count - 1) * gap;
     const x = (width - rowWidth) / 2 + (i % columns) * (swatchWidth + gap);
-    const y = twoRows ? 1220 + row * 200 : 1290;
+    const y = twoRows ? 1280 + row * 200 : 1320;
     ctx.beginPath();
     ctx.roundRect(x, y, swatchWidth, swatchHeight, 20);
     ctx.fillStyle = color;
@@ -106,17 +106,23 @@ function drawSwatches(ctx, colors) {
   }
 }
 
-export function createPaletteImage(colors, scene) {
+export function createPaletteImage(colors, scene, name) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   paintBackground(ctx);
   drawHero(ctx, scene);
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 30px "Nunito Sans", sans-serif';
+  ctx.fillStyle = '#c9c6ca';
+  ctx.fillText('color coordinates.XYZ', 76, 84);
+
+  ctx.textAlign = 'center';
+  ctx.font = '400 62px "Averia Serif Libre", Georgia, serif';
+  ctx.fillStyle = '#f6f3f4';
+  ctx.fillText(name, width / 2, 1202, width - 152);
   drawSwatches(ctx, colors);
-  ctx.font = '730 36px "Nunito Sans", sans-serif';
-  ctx.fillStyle = '#dbd9dc';
-  ctx.fillText('color coordinates.XYZ', width / 2, 1740);
 
   // Encode synchronously so share and clipboard calls retain the click's
   // user activation, including on browsers with stricter clipboard gestures.

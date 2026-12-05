@@ -1,6 +1,6 @@
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=portrait-volume';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=palette-name';
 import {
   clamp,
   editableColor,
@@ -1050,6 +1050,7 @@ document.addEventListener('keyup', (event) => {
   if (event.key === 'Shift') updateDragSlice(event.shiftKey);
 });
 document.addEventListener('keydown', (event) => {
+  if (event.target === byId('palette-image-name')) return;
   if (event.key === 'Shift') updateDragSlice(true);
   if (event.target instanceof HTMLInputElement && byId('endpoint-editor').contains(event.target)) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {

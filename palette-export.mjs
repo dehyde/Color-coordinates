@@ -1,4 +1,5 @@
-import { createPaletteImage } from './palette-image.mjs?v=portrait-volume';
+import { createPaletteImage } from './palette-image.mjs?v=palette-name';
+import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
 export function paletteText(colors, format) {
@@ -46,6 +47,19 @@ export function readSharedPalette(hash) {
 export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify, getImageScene) {
   paletteCopy.append(bar.querySelector('.copy-action .export-menu').cloneNode(true));
   const menus = [...bar.querySelectorAll('details'), paletteCopy];
+  const nameInput = bar.querySelector('#palette-image-name');
+  const shareMenu = nameInput.closest('details');
+  let lastPalette, suggestedName;
+  function syncName(colors) {
+    const palette = colors.join(',');
+    if (lastPalette === palette) return;
+    lastPalette = palette;
+    suggestedName = generatePaletteName(colors);
+    nameInput.value = suggestedName;
+  }
+  shareMenu.addEventListener('toggle', () => {
+    if (shareMenu.open) syncName(getColors());
+  });
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
@@ -81,7 +95,9 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     const colors = getColors();
     if (action === 'css' || action === 'json') return copy(paletteText(colors, action), action.toUpperCase() + ' palette');
     try {
-      const file = createPaletteImage(colors, getImageScene());
+      syncName(colors);
+      const name = nameInput.value.trim() || suggestedName;
+      const file = createPaletteImage(colors, getImageScene(), name);
       if (action === 'image') {
         try {
           if (navigator.canShare?.({ files: [file] })) {
