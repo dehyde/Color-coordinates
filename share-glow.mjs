@@ -17,7 +17,7 @@ export function startShareGlow(button, getPaletteEnds) {
     timer = setTimeout(highlight, 30_000 + Math.random() * 15_000);
   }
   function highlight() {
-    if (!document.hidden && !motion.matches && !menu.open && !pointers.size && button.getClientRects().length) {
+    if (!document.hidden && !motion.matches && !menu.open && !document.querySelector('dialog[open]') && !pointers.size && button.getClientRects().length) {
       const [start, end] = getPaletteEnds();
       glow = button.animate([
         { boxShadow: '-3px 0 8px ' + start + '00, 3px 0 8px ' + end + '00' },

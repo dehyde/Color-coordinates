@@ -218,7 +218,7 @@ function drawNameBlock(ctx, name, label) {
 
 export const defaultShareLabel = 'My new color combo';
 
-export function createPaletteImage(colors, scene, name, label = defaultShareLabel) {
+export function createPaletteImage(colors, scene, name) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -232,7 +232,7 @@ export function createPaletteImage(colors, scene, name, label = defaultShareLabe
   ctx.clip();
   paintBackground(ctx);
 
-  const nameBottom = drawNameBlock(ctx, name, label);
+  const nameBottom = drawNameBlock(ctx, name, defaultShareLabel);
   const swatches = shareSwatchLayout(colors.length);
   drawHero(ctx, scene, nameBottom + 36, swatches.slots[0].y - 38);
   drawSwatches(ctx, colors, swatches);

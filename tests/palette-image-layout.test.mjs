@@ -45,12 +45,14 @@ test('long titles keep their words and fit within a two-line title area', () => 
   assert.ok(unbroken.maxWidth <= 904);
 });
 
-test('the share field default and suggestion match the default image label', async () => {
+test('the image label is fixed and only the palette name is editable in the preview', async () => {
   const markup = await readFile(new URL('../playground.html', import.meta.url), 'utf8');
-  const field = markup.match(/<input id="palette-image-label"[^>]*>/)?.[0];
+  const preview = markup.match(/<dialog id="palette-image-preview"[\s\S]*?<\/dialog>/)?.[0];
   assert.equal(defaultShareLabel, 'My new color combo');
-  assert.ok(field?.includes(`value="${defaultShareLabel}"`));
-  assert.ok(markup.includes(`<option value="${defaultShareLabel}"></option>`));
+  assert.ok(!markup.includes('id="palette-image-label"'));
+  assert.deepEqual(preview?.match(/<input[^>]*>/g), [
+    '<input id="palette-image-name" type="text" maxlength="48" autocomplete="off">',
+  ]);
 });
 
 test('fitting wide and tall plot ink preserves its aspect ratio and clear margins', () => {

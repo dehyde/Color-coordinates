@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs?v=export-contour';
+import { createPaletteImage } from './palette-image.mjs?v=image-preview';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
@@ -49,20 +49,7 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   copyFormats.classList.add('export-menu');
   paletteCopy.append(copyFormats);
   const menus = [...bar.querySelectorAll('details'), paletteCopy];
-  const nameInput = bar.querySelector('#palette-image-name');
-  const labelInput = bar.querySelector('#palette-image-label');
-  const shareMenu = nameInput.closest('details');
-  let lastPalette, suggestedName;
-  function syncName(colors) {
-    const palette = colors.join(',');
-    if (lastPalette === palette) return;
-    lastPalette = palette;
-    suggestedName = generatePaletteName(colors);
-    nameInput.value = suggestedName;
-  }
-  shareMenu.addEventListener('toggle', () => {
-    if (shareMenu.open) syncName(getColors());
-  });
+  const preview = bindImagePreview(document.querySelector('#palette-image-preview'), getColors, getImageScene, notify);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
@@ -108,39 +95,136 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     closeMenus(true);
     if (action === 'share-link') return shareLink(getLink());
     if (action === 'link') return copy(getLink(), 'Editable link');
-    const colors = getColors();
-    if (action === 'css' || action === 'json') return copy(paletteText(colors, action), action.toUpperCase() + ' palette');
+    if (action === 'css' || action === 'json') return copy(paletteText(getColors(), action), action.toUpperCase() + ' palette');
+    if (action === 'image') return preview.open();
+    if (action === 'png') return preview.download();
+  }
+}
+
+function downloadImage(file, notify) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  notify('Palette PNG downloaded.');
+}
+
+async function shareImage(file, notify) {
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      return true;
+    }
+  } catch (error) {
+    if (error.name === 'AbortError') return false;
+  }
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
+    notify('Palette image copied.');
+  } catch {
+    downloadImage(file, notify);
+  }
+  return true;
+}
+
+function bindImagePreview(dialog, getColors, getImageScene, notify) {
+  const input = dialog.querySelector('input');
+  const image = dialog.querySelector('img');
+  const status = dialog.querySelector('[role="status"]');
+  const share = dialog.querySelector('button[type="submit"]');
+  let lastPalette, suggestedName, scene, colors, imageUrl, readyFile, renderTimer;
+
+  function currentName() {
+    return input.value.trim() || suggestedName;
+  }
+
+  function syncName(colors) {
+    const palette = colors.join(',');
+    if (lastPalette === palette) return;
+    lastPalette = palette;
+    suggestedName = generatePaletteName(colors);
+    input.value = suggestedName;
+  }
+
+  function clearPreview() {
+    clearTimeout(renderTimer);
+    readyFile = null;
+    share.disabled = true;
+    image.removeAttribute('src');
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
+  }
+
+  function showError(message) {
+    status.textContent = message;
+    status.hidden = false;
+  }
+
+  async function renderPreview() {
+    status.hidden = true;
+    const name = currentName();
+    let url;
     try {
-      syncName(colors);
-      const name = nameInput.value.trim() || suggestedName;
-      const label = labelInput.value.trim() || labelInput.defaultValue;
-      const file = createPaletteImage(colors, getImageScene(), name, label);
-      if (action === 'image') {
-        try {
-          if (navigator.canShare?.({ files: [file] })) {
-            await navigator.share({ files: [file] });
-            return;
-          }
-        } catch (error) {
-          if (error.name === 'AbortError') return;
-        }
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
-          notify('Palette image copied.');
-          return;
-        } catch {
-          // Clipboard permissions and image support vary by browser.
-        }
-      }
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      notify('Palette PNG downloaded.');
-    } catch (error) {
-      if (error.name !== 'AbortError') notify('Could not share the palette image. Please try again.');
+      const file = createPaletteImage(colors, scene, name);
+      url = URL.createObjectURL(file);
+      const previousUrl = imageUrl;
+      imageUrl = url;
+      image.src = url;
+      image.alt = name + ' palette image preview';
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      await image.decode();
+      if (!dialog.open || imageUrl !== url || currentName() !== name) return;
+      readyFile = file;
+      share.disabled = false;
+    } catch {
+      if (dialog.open && (!url || imageUrl === url)) showError('Could not render the palette image. Please try again.');
     }
   }
+
+  input.addEventListener('input', () => {
+    readyFile = null;
+    share.disabled = true;
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(renderPreview, 160);
+  });
+  dialog.querySelector('.palette-image-preview-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) clearPreview();
+  });
+  dialog.querySelector('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const file = readyFile;
+    if (!file || share.disabled) return;
+    share.disabled = true;
+    status.hidden = true;
+    try {
+      if (await shareImage(file, notify) && readyFile === file) dialog.close();
+    } catch {
+      if (readyFile === file) showError('Could not share the palette image. Please try again.');
+    } finally {
+      if (dialog.open && readyFile === file) share.disabled = false;
+    }
+  });
+
+  return {
+    open() {
+      clearPreview();
+      colors = getColors();
+      scene = getImageScene();
+      syncName(colors);
+      dialog.showModal();
+      renderPreview();
+    },
+    download() {
+      const colors = getColors();
+      syncName(colors);
+      try {
+        downloadImage(createPaletteImage(colors, getImageScene(), currentName()), notify);
+      } catch {
+        notify('Could not download the palette image. Please try again.');
+      }
+    },
+  };
 }

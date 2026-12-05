@@ -1,7 +1,7 @@
-import { startShareGlow } from './share-glow.mjs';
+import { startShareGlow } from './share-glow.mjs?v=image-preview';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=export-contour';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=image-preview';
 import {
   clamp,
   editableColor,
@@ -1052,7 +1052,7 @@ document.addEventListener('keyup', (event) => {
   if (event.key === 'Shift') updateDragSlice(event.shiftKey);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.target instanceof HTMLInputElement && event.target.closest('.palette-image-field')) return;
+  if (event.target instanceof Element && event.target.closest('#palette-image-preview')) return;
   if (event.key === 'Shift') updateDragSlice(true);
   if (event.target instanceof HTMLInputElement && byId('endpoint-editor').contains(event.target)) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {

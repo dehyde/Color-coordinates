@@ -64,7 +64,47 @@
       trigger.click();
       doc.querySelector('main').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
       check(!disclosure.open, 'An outside pointer should close the panel');
-      result.textContent = 'PASS: combined menu, live links, formats, focus and dismissal.';
+      const preview = doc.querySelector('#palette-image-preview');
+      const name = preview.querySelector('input');
+      const image = preview.querySelector('img');
+      const confirm = preview.querySelector('button[type="submit"]');
+      const waitForImage = async () => {
+        const deadline = performance.now() + 5000;
+        while (confirm.disabled && performance.now() < deadline) {
+          await new Promise(requestAnimationFrame);
+        }
+        check(!confirm.disabled, 'The preview should decode before sharing is enabled');
+      };
+      function openPreview() {
+        trigger.focus();
+        trigger.click();
+        menu.querySelector('[data-export="image"]').click();
+        check(preview.open && !disclosure.open, 'Share image should open the dedicated preview');
+      }
+
+      shared = null;
+      openPreview();
+      await waitForImage();
+      check(!shared && image.naturalWidth === 1080 && image.naturalHeight === 1920, 'Preview the PNG without sharing');
+      preview.querySelector('.palette-image-preview-close').click();
+      check(!preview.open && doc.activeElement === trigger, 'Closing should return focus without sharing');
+
+      openPreview();
+      await waitForImage();
+      const originalUrl = image.src;
+      name.value = 'Evening spectrum';
+      name.dispatchEvent(new win.Event('input', { bubbles: true }));
+      check(confirm.disabled, 'Disable Share while the name updates');
+      await waitForImage();
+      check(image.src !== originalUrl && image.alt.startsWith(name.value), 'Editing should render a new preview');
+      const previewBytes = await (await fetch(image.src)).arrayBuffer();
+      confirm.click();
+      check(Object.keys(shared).join() === 'files', 'Send only the image file');
+      const sharedBytes = await shared.files[0].arrayBuffer();
+      const digest = async bytes => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).join();
+      check(await digest(previewBytes) === await digest(sharedBytes), 'Share the exact displayed PNG');
+      check(!preview.open, 'Close the preview after sharing');
+      result.textContent = 'PASS: menu actions, image preview and editing, exact PNG sharing, focus and dismissal.';
     } catch (error) {
       result.textContent = 'FAIL: ' + error.message;
       throw error;
