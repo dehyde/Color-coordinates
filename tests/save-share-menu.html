@@ -16,6 +16,7 @@
     const menu = doc.querySelector('.save-share-menu');
     const disclosure = menu.closest('details');
     const trigger = disclosure.querySelector('summary');
+    const more = menu.querySelector('.share-more');
     let copied, shared, canShare = true;
     Object.defineProperty(win.navigator, 'clipboard', { value: {
       writeText: async value => { copied = value; },
@@ -24,18 +25,25 @@
     Object.defineProperty(win.navigator, 'share', { value: async value => { shared = value; } });
 
     try {
-      check(doc.querySelectorAll('.palette-actions summary').length === 1, 'Use a single header disclosure');
+      check(doc.querySelectorAll('.palette-actions > details > summary').length === 1, 'Use a single header disclosure');
       check(trigger.getAttribute('aria-label') === 'Share', 'The disclosure should have an accessible name');
       const actions = [...menu.querySelectorAll('button[data-export]')].map(button => button.dataset.export);
       check(actions.join() === 'share-link,image,css,json,link,png', 'Preserve the actions and their priority');
       doc.querySelector('#color-increase').click();
-      check(trigger.textContent.trim() === 'Share', 'Palette edits should keep the same visible label');
+      check(!trigger.textContent.trim() && trigger.querySelector('svg'), 'Keep the Share trigger icon-only');
+      check(menu.querySelectorAll('hr').length === 1, 'Use one menu separator');
 
       const choose = async action => {
         trigger.focus();
         trigger.click();
         check(disclosure.open, 'The disclosure should open');
-        menu.querySelector('[data-export="' + action + '"]').click();
+        const button = menu.querySelector('[data-export="' + action + '"]');
+        if (more.contains(button)) {
+          check(!more.open && !button.checkVisibility({ contentVisibilityAuto: true }), 'Additional actions should start collapsed');
+          more.querySelector('summary').click();
+          check(more.open && button.getClientRects().length, 'More should reveal additional actions');
+        }
+        button.click();
         await Promise.resolve();
         check(!disclosure.open && doc.activeElement === trigger, 'Return focus to the disclosure');
       };
@@ -92,6 +100,12 @@
       openPreview();
       await waitForImage();
       const originalUrl = image.src;
+      const imageRect = image.getBoundingClientRect();
+      const nameRect = name.getBoundingClientRect();
+      check(nameRect.left > imageRect.left && nameRect.top > imageRect.top &&
+        nameRect.bottom < imageRect.bottom, 'The title editor should sit on the image');
+      check(!preview.querySelector('h2'), 'The image should supply the only visible title');
+      name.focus();
       name.value = 'Evening spectrum';
       name.dispatchEvent(new win.Event('input', { bubbles: true }));
       check(confirm.disabled, 'Disable Share while the name updates');
