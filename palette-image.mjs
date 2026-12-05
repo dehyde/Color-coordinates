@@ -1,6 +1,6 @@
 import { cameraTransform } from './camera.mjs?v=curve-routes';
 import { controlPosition, positionOf } from './model.mjs?v=no-hue-badge';
-import { drawPlot } from './plot.mjs?v=share-safe-area';
+import { axisFocusStrength, channelDragGridEmphasis, drawPlot } from './plot.mjs?v=share-emphasis';
 import { rgbPngParts } from './png-rgb.mjs';
 
 const width = 1080;
@@ -12,12 +12,7 @@ const bottomSafe = height - 120;
 
 let grain;
 function paintBackground(ctx) {
-  ctx.fillStyle = '#171719';
-  ctx.fillRect(0, 0, width, height);
-  const light = ctx.createRadialGradient(540, 575, 30, 540, 575, 780);
-  light.addColorStop(0, '#303036');
-  light.addColorStop(1, '#171719');
-  ctx.fillStyle = light;
+  ctx.fillStyle = '#1c1c1c';
   ctx.fillRect(0, 0, width, height);
 
   if (!grain) {
@@ -65,6 +60,7 @@ function drawHero(ctx, { space, camera, ...scene }, top, bottom) {
   // Leave room around the geometry for the axis labels and their outlines.
   const viewport = { width: 480, height: 520, dpi: 2.5 };
   const plot = document.createElement('canvas');
+  const backdrop = document.createElement('canvas');
   const { project } = cameraTransform({ ...camera, zoom: 1 }, 0, 0, 1);
   const points = [
     ...space.frame.flat(),
@@ -82,19 +78,36 @@ function drawHero(ctx, { space, camera, ...scene }, top, bottom) {
     ...scene,
     cloudMode: 'grid',
     showSilhouette: true,
-    silhouetteShadow: false,
+    silhouetteBackdrop: backdrop,
     clipCloud: true,
-    contourOpacity: .38,
-    displayScale: 1.35,
+    gridEmphasis: channelDragGridEmphasis,
+    // Sample the live axis fade partway through its transition so labels stay visible.
+    axisEmphasis: .5,
+    axisFadeStrength: axisFocusStrength(space),
     transitionNarrow: false,
     selected: null,
     reducedMotion: true,
   }, false, null, viewport);
-  // Fit the actual outline, strokes, handles and label ink as one image.
-  // The card's own gradient supplies the background shading.
+  // Fit the crisp artwork independently of the soft silhouette backdrop.
   const ink = plotInkBounds(plot);
   if (ink.width <= 0 || ink.height <= 0) return;
   const fitted = fitSharePlot(ink.width, ink.height, top, bottom);
+  const scale = fitted.width / ink.width;
+  // Only the blur is tapered at the raster edges, where the canvas cuts off its spread.
+  const shadow = backdrop.getContext('2d');
+  shadow.resetTransform();
+  shadow.globalCompositeOperation = 'destination-in';
+  for (const [x, y] of [[backdrop.width, 0], [0, backdrop.height]]) {
+    const fade = shadow.createLinearGradient(0, 0, x, y);
+    fade.addColorStop(0, '#0000');
+    fade.addColorStop(.1, '#000');
+    fade.addColorStop(.9, '#000');
+    fade.addColorStop(1, '#0000');
+    shadow.fillStyle = fade;
+    shadow.fillRect(0, 0, backdrop.width, backdrop.height);
+  }
+  ctx.drawImage(backdrop, fitted.x - ink.left * scale, fitted.y - ink.top * scale,
+    backdrop.width * scale, backdrop.height * scale);
   ctx.drawImage(plot, ink.left, ink.top, ink.width, ink.height,
     fitted.x, fitted.y, fitted.width, fitted.height);
 }
@@ -106,8 +119,8 @@ export function shareSwatchLayout(count) {
   const maxColumns = Math.floor((contentWidth + gap) / (136 + gap));
   const rows = Math.ceil(count / maxColumns);
   const columns = Math.ceil(count / rows);
-  const start = rows === 1 ? 1320 : 1260;
-  const available = bottomSafe - 104 - start;
+  const start = rows === 1 ? 1264 : 1204;
+  const available = bottomSafe - 160 - start;
   const swatchWidth = (contentWidth - gap * (columns - 1)) / columns;
   const rowHeight = Math.floor((available - rowGap * (rows - 1)) / rows);
   const swatchHeight = Math.min(rows === 1 ? 185 : 133, rowHeight - labelBand);
@@ -222,11 +235,11 @@ export function createPaletteImage(colors, scene, name, label = defaultShareLabe
   drawHero(ctx, scene, nameBottom + 36, swatches.slots[0].y - 38);
   drawSwatches(ctx, colors, swatches);
 
-  ctx.textAlign = 'left';
+  ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.font = '600 30px "Nunito Sans", sans-serif';
   ctx.fillStyle = '#c9c6ca';
-  ctx.fillText('color coordinates.XYZ', margin, bottomSafe - 60);
+  ctx.fillText('color coordinates.XYZ', width - margin, bottomSafe - 88);
   ctx.restore();
 
   // Encode synchronously so share and clipboard calls retain the click's

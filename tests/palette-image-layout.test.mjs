@@ -13,7 +13,7 @@ test('all supported palettes fit readable, balanced rows above the site address'
     const rows = Map.groupBy(slots, ({ y }) => y);
     const columns = Array.from(rows.values(), row => row.length);
     assert.deepEqual(columns, count > 6 ? [Math.ceil(count / 2), Math.floor(count / 2)] : [count]);
-    let previousBottom = 1250;
+    let previousBottom = 1200;
     for (const [y, row] of rows) {
       assert.ok(y > previousBottom, 'Leave room for the plot and previous labels');
       assert.ok(row[0].x >= 88 - 1e-6);
@@ -22,7 +22,7 @@ test('all supported palettes fit readable, balanced rows above the site address'
         assert.ok(row[i].x >= row[i - 1].x + swatchWidth + 16 - 1e-6);
       }
       previousBottom = y + swatchHeight + 27 + hexSize / 2;
-      assert.ok(previousBottom <= 1696);
+      assert.ok(previousBottom <= 1640);
     }
   }
 });

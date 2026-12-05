@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs?v=rounded-card';
+import { createPaletteImage } from './palette-image.mjs?v=share-emphasis';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 

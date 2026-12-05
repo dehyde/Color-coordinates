@@ -1585,6 +1585,39 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 }
 :is(.palette-actions, .palette-copy) :is(button, summary, a):hover { color: white; background: #353535; }
 .palette-actions details { position: relative; }
+.palette-actions .share-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 13px;
+  border-radius: 999px;
+  background: #e3e0dd;
+  color: #1c1c1c;
+  font-weight: 750;
+}
+.palette-actions .share-toggle:hover,
+.palette-actions details[open] .share-toggle { background: #f8f6f4; color: #1c1c1c; }
+.share-toggle:focus-visible { outline: 2px solid #faf7f4; outline-offset: 4px; }
+.share-toggle svg { flex: none; }
+.share-expanded { display: none; }
+.palette-actions .share-toggle[data-palette-edited] {
+  background: #f8f6f4;
+  background: linear-gradient(105deg,
+    color-mix(in srgb, var(--share-start) 30%, #fff),
+    color-mix(in srgb, var(--share-end) 30%, #fff));
+  color: #161616;
+  box-shadow: 0 0 0 1px #fff7;
+  animation: palette-share-ready 650ms ease-out;
+}
+@keyframes palette-share-ready {
+  45% { box-shadow: 0 0 0 4px #fff5, 0 0 16px #fff5; }
+}
+@media (min-width: 761px) {
+  .share-toggle[data-palette-edited] .share-expanded { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette-actions .share-toggle[data-palette-edited] { animation: none; }
+}
 :is(.palette-actions, .palette-copy) summary { list-style: none; }
 :is(.palette-actions, .palette-copy) summary::-webkit-details-marker { display: none; }
 .copy-action { display: flex; align-items: stretch; background: #323232; border: 1px solid #505050; border-radius: 6px; }

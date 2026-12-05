@@ -44,6 +44,8 @@ function colorPoint(ctx, x, y, radius, rgb) {
 }
 
 const contourOpacity = 0.06;
+export const axisFocusStrength = space => space === spaces.rgb ? 0.6 : 0.85;
+export const channelDragGridEmphasis = -1;
 const contourColor = '#ffffff';
 const layerGeometry = new WeakMap();
 const layerImages = new WeakMap();
@@ -191,7 +193,7 @@ function meshFootprint(triangles, project) {
   return path;
 }
 
-export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity) {
+export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity, shadowContext = ctx) {
   const expansion = (64 * zoom) / 0.85;
   const blur = (96 * zoom) / 0.85;
   const padding = expansion + blur * 2;
@@ -259,15 +261,15 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
     soft.shadowOffsetX = -offset * shadowScale;
     soft.drawImage(mask, (offset - padding) * shadowScale, -padding * shadowScale);
     soft.restore();
-    ctx.drawImage(shadow, 0, 0, sw / shadowScale, sh / shadowScale);
+    shadowContext.drawImage(shadow, 0, 0, sw / shadowScale, sh / shadowScale);
 
     // Dither the shadow's alpha at device-pixel resolution before it meets the background.
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = silhouetteDither(ctx);
-    ctx.fillRect(0, 0, Math.ceil(width * dpi), Math.ceil(height * dpi));
-    ctx.restore();
+    shadowContext.save();
+    shadowContext.setTransform(1, 0, 0, 1, 0, 0);
+    shadowContext.globalCompositeOperation = 'destination-out';
+    shadowContext.fillStyle = silhouetteDither(shadowContext);
+    shadowContext.fillRect(0, 0, Math.ceil(width * dpi), Math.ceil(height * dpi));
+    shadowContext.restore();
   }
 
   if (!outline) return path;
@@ -474,6 +476,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
     scene.boundaryWidth,
     scene.showContour,
     scene.silhouetteShadow,
+    Boolean(scene.silhouetteBackdrop),
     scene.clipCloud,
     showSilhouette,
     miniature,
@@ -501,13 +504,14 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
   const movingLab = space === spaces.lab && (cache.refinement || scene.liveTransition);
   const silhouetteDpi = dpi > 1 && movingLab ? .75 : dpi;
   const refine = showSilhouette && cache.silhouetteDpi !== silhouetteDpi;
+  const backdropChanged = showSilhouette && cache.backdrop !== scene.silhouetteBackdrop;
   if (viewChanged || !section) cache.membership = null;
   if (section) cache.membership ??= new Map();
   if (viewChanged || depthChanged) {
     cache.dragContours = null;
     cache.dragOutline = null;
   }
-  if (refine || cache.gridAnimating || fill !== cache.fill || viewChanged || depthChanged || cutDepth !== cache.cutDepth || rimEmphasis !== cache.rimEmphasis || gridEmphasis !== cache.gridEmphasis) {
+  if (refine || backdropChanged || cache.gridAnimating || fill !== cache.fill || viewChanged || depthChanged || cutDepth !== cache.cutDepth || rimEmphasis !== cache.rimEmphasis || gridEmphasis !== cache.gridEmphasis) {
     cache.gridAnimating = false;
     const image = cache.image;
     if (image.width !== canvas.width) image.width = canvas.width;
@@ -521,7 +525,8 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
       ? mesh.map(face => face.map(point => growRgbPoint(point, channels)))
       : mesh;
     if (showSilhouette) {
-      if (refine || silhouetteChanged || !cache.silhouette) {
+      if (refine || silhouetteChanged || backdropChanged || !cache.silhouette) {
+        cache.backdrop = scene.silhouetteBackdrop;
         cache.silhouette ??= document.createElement('canvas');
         cache.mask ??= document.createElement('canvas');
         if (scene.showContour !== false) cache.outline ??= document.createElement('canvas');
@@ -532,6 +537,13 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
         const silhouette = cache.silhouette.getContext('2d');
         silhouette.setTransform(silhouetteDpi, 0, 0, silhouetteDpi, 0, 0);
         silhouette.clearRect(0, 0, width, height);
+        let shadowContext = silhouette;
+        if (cache.backdrop) {
+          cache.backdrop.width = sw;
+          cache.backdrop.height = sh;
+          shadowContext = cache.backdrop.getContext('2d');
+          shadowContext.setTransform(silhouetteDpi, 0, 0, silhouetteDpi, 0, 0);
+        }
         cache.footprint = drawSilhouette(
           silhouette,
           cache.mask,
@@ -547,6 +559,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
           space === spaces.rgb || space === spaces.hsl,
           !scene.storySilhouette && scene.silhouetteShadow !== false,
           scene.contourOpacity ?? contourOpacity,
+          shadowContext,
         );
 
       }

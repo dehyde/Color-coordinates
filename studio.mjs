@@ -1,6 +1,6 @@
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=rounded-card';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-emphasis';
 import {
   clamp,
   editableColor,
@@ -17,7 +17,7 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=share-safe-area';
+import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=share-emphasis';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
 import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=touch-rails';
@@ -32,6 +32,7 @@ const restingHint = dragHint.textContent;
 const orbitHint = byId('orbit-hint');
 const hintBar = document.querySelector('.stage-foot');
 const paletteActions = document.querySelector('.palette-actions');
+const shareToggle = paletteActions.querySelector('.share-toggle');
 const aboutMenu = document.querySelector('.about-menu');
 const aboutSummary = aboutMenu.querySelector('summary');
 const aboutCard = aboutMenu.querySelector('.about-card');
@@ -124,7 +125,7 @@ let gridTarget = 0;
 let gridStarted = 0;
 let visibleDragSlice = null;
 let axisEmphasis = 0;
-let axisFadeStrength = 0.6;
+let axisFadeStrength = axisFocusStrength(spaces.rgb);
 let axisStart = 0;
 let axisTarget = 0;
 let axisStarted = 0;
@@ -191,8 +192,18 @@ function savePlayground() {
   // refresh should recover the edited copy instead of reopening the original.
   if (location.hash.startsWith('#palette=')) history.replaceState(history.state, '', location.pathname + location.search);
 }
+function reflectShareColors() {
+  shareToggle.style.setProperty('--share-start', hex(state.controls[0]));
+  shareToggle.style.setProperty('--share-end', hex(state.controls.at(-1)));
+}
+function markPaletteEdited() {
+  if (presentation || document.documentElement.hasAttribute('data-guided') || shareToggle.hasAttribute('data-palette-edited')) return;
+  reflectShareColors();
+  shareToggle.setAttribute('data-palette-edited', '');
+}
 function checkpoint(before) {
   if (presentation || !before || samePalette(before, readPalette())) return;
+  markPaletteEdited();
   savePlayground();
   undo.push(before);
   if (undo.length > 80) undo.shift();
@@ -252,7 +263,7 @@ function animateDragSlice(slice, timestamp, reducedMotion) {
 function paint(timestamp = performance.now()) {
   frame = 0;
   const pointDrag = presentation ? presentation.pointDrag : gesture;
-  const target = pointDrag?.axis ? -1 : pointDrag?.hit && !pointDrag.slice ? 1 : 0;
+  const target = pointDrag?.axis ? channelDragGridEmphasis : pointDrag?.hit && !pointDrag.slice ? 1 : 0;
   if (target !== gridTarget) {
     gridStart = gridEmphasis;
     gridTarget = target;
@@ -264,7 +275,7 @@ function paint(timestamp = performance.now()) {
   const sweepingSlice = animateDragSlice(pointDrag?.slice ?? null, timestamp, duration === 0);
   const axisWanted = pointDrag?.hit ? 1 : 0;
   if (axisWanted !== axisTarget) {
-    if (axisWanted) axisFadeStrength = state.key === 'rgb' ? 0.6 : 0.85;
+    if (axisWanted) axisFadeStrength = axisFocusStrength(spaces[state.key]);
     axisStart = axisEmphasis;
     axisTarget = axisWanted;
     axisStarted = timestamp;
@@ -404,6 +415,7 @@ const editor = createEndpointEditor(byId('endpoint-editor'), (rgb) => {
     return;
   }
   state.controls[state.selected] = rgb;
+  markPaletteEdited();
   setNotice('');
   updatePalette();
   byId('undo').disabled = false;
@@ -490,6 +502,7 @@ function selectPoint(i, focusEditor = false) {
   schedule();
 }
 function updatePalette() {
+  if (shareToggle.hasAttribute('data-palette-edited')) reflectShareColors();
   const space = spaces[state.drawIn];
   curveSamples = samplePaletteCurve(state.controls, space, 161, null, state.freeHandles);
   const positions = palettePositions(state.colorCount, state.shift);
@@ -613,6 +626,7 @@ function switchSpace(key) {
 let clearSpaceTransition = () => {};
 function animateSpaceSwitch(key) {
   if (key === state.key) return;
+  markPaletteEdited();
   clearSpaceTransition();
   if (gesture) finishGesture(true);
   const previous = state.key;
@@ -741,7 +755,10 @@ for (const [key, space] of Object.entries(spaces)) {
   miniatures.set(key, { row, button, canvas: preview });
   button.onclick = () => {
     if (!mobileLayout.matches) return animateSpaceSwitch(key);
-    if (key !== state.key) switchSpace(key);
+    if (key !== state.key) {
+      markPaletteEdited();
+      switchSpace(key);
+    }
     changeDrawingSpace(key);
   };
 }
