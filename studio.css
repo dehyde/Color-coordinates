@@ -82,6 +82,13 @@ canvas:focus-visible {
   letter-spacing: -1px;
   font-weight: 730;
 }
+.wordmark {
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.wordmark-color { color: #e0ddda; }
+.wordmark-coordinates { color: #f8f8f8; }
+.wordmark-tld { color: #bcb8b5; }
 .mark {
   display: block;
   width: 34px;

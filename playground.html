@@ -16,7 +16,7 @@
     <meta property="og:image:alt" content="Color Coordinates in large type beside a close-up of a pink-to-blue curve on a dark grid.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Color Coordinates">
-    <title>Color Coordinates | colorcoordinates.xyz</title>
+    <title>Color Coordinates</title>
     <script>
       const view = new URLSearchParams(location.search).get('view');
       if (view === 'home') document.documentElement.dataset.welcome = '';
@@ -24,14 +24,14 @@
         document.documentElement.dataset.guided = '';
       }
     </script>
-    <link rel="stylesheet" href="story.css?v=touch-rails">
+    <link rel="stylesheet" href="story.css?v=domain-wordmark">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-    <link rel="stylesheet" href="studio.css?v=axis-handoff" />
+    <link rel="stylesheet" href="studio.css?v=domain-wordmark" />
   </head>
   <body>
     <header class="top">
-      <a class="brand" href="./" target="_top" aria-label="Color Coordinates home">
-        <svg class="mark" aria-hidden="true" viewBox="-17 -18 34 36"></svg>Color Coordinates
+      <a class="brand" href="./" target="_top" aria-label="Color Coordinates">
+        <svg class="mark" aria-hidden="true" viewBox="-17 -18 34 36"></svg><span class="wordmark"><span class="wordmark-color">color</span><span class="wordmark-coordinates">coordinates</span><span class="wordmark-tld">.xyz</span></span>
       </a>
       <nav class="palette-actions" aria-label="Palette actions">
         <div class="copy-action">
@@ -196,7 +196,10 @@
         <div class="essay-opening-position">
           <div id="welcome" role="region" hidden aria-labelledby="welcome-title">
             <canvas id="hero-surface" aria-hidden="true"></canvas>
-            <h1 id="welcome-title">Color <span>Coordinates</span></h1>
+            <div id="welcome-copy">
+              <h1 id="welcome-title" aria-label="Color Coordinates"><span class="wordmark"><span class="wordmark-color">color</span><span class="wordmark-coordinates">coordinates</span><span class="wordmark-tld">.xyz</span></span></h1>
+              <p>An experiment in visualizing color harmony in 3D space</p>
+            </div>
             <canvas id="hero-foreground" aria-hidden="true"></canvas>
             <button type="button" id="welcome-story"><span class="scroll-copy">Scroll to follow the story</span><span class="swipe-copy">Swipe to follow the story</span> <span class="scroll-icon" aria-hidden="true"><svg class="swipe-hand" viewBox="0 0 24 30" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="swipe-contact" cx="10" cy="6.8" r="3.5"/><path class="swipe-finger" d="M8.5 14V6.8a1.5 1.5 0 0 1 3 0v6.1-1.3a1.4 1.4 0 0 1 2.8 0v1.3-.7a1.4 1.4 0 0 1 2.8 0v1.3-.3a1.4 1.4 0 0 1 2.8 0v4.7c0 3.4-1.3 5.3-3 7.1l-.2 2H9.5l-.2-2-4.2-5.1a1.6 1.6 0 0 1 2.4-2.1l1 1.1z"/></svg></span></button>
           </div>
