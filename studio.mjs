@@ -1173,7 +1173,7 @@ function openStoryEntrance() {
   const hero = byId('hero-surface');
   const foreground = byId('hero-foreground');
   const mini = byId('play-cube');
-  const welcomeCopy = byId('welcome-copy');
+  const heading = byId('welcome-title');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const openingView = presentation;
   const scene = { ...state, selected: null, hoverHandle: null, hoverSwatch: null };
@@ -1275,8 +1275,8 @@ function openStoryEntrance() {
     skip.toggleAttribute('data-open', shortcut < .5);
     skip.setAttribute('aria-label', shortcut < .5 || touchInput.matches ? 'Open the playground' : 'Hold Space to open the playground');
     if (shortcut < .5) story.cancelSkip();
-    const titleDistance = (scroll.clientHeight + welcomeCopy.offsetHeight) / 2 + 40;
-    welcomeCopy.style.transform = 'translateY(' + (-titleDistance * Math.min(1, visible / .74)) + 'px)';
+    const titleDistance = (scroll.clientHeight + heading.offsetHeight) / 2 + 40;
+    heading.style.transform = 'translateY(' + (-titleDistance * Math.min(1, visible / .74)) + 'px)';
     storyChoice.style.opacity = 1 - reveal(visible, 0, .47);
     const handoff = reveal(visible, .79, 1);
     hero.style.opacity = 1 - handoff;
