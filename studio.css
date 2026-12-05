@@ -35,6 +35,10 @@
   color: var(--ink);
   background: var(--paper);
 }
+::selection {
+  background-color: var(--selection-background, #bdb6af);
+  color: var(--selection-text, #171717);
+}
 body {
   margin: 0;
 }
@@ -1631,10 +1635,11 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   position: fixed;
   inset: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2) 0 auto;
   width: min(400px, calc(100% - 32px));
-  max-height: calc(var(--visible-height, 100dvh) - 24px);
+  --name-dialog-max-height: calc(var(--visible-height, 100dvh) - 24px);
+  max-height: var(--name-dialog-max-height);
   margin: 0 auto;
-  padding: 24px;
-  overflow: auto;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid #ffffff20;
   border-radius: 16px;
   background: #2a2a2c;
@@ -1657,7 +1662,16 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .palette-actions .share-toggle { transition: none; }
 }
-.palette-image-name-dialog form { display: grid; gap: 16px; margin: 0; }
+.palette-image-name-dialog form {
+  display: grid;
+  gap: clamp(10px, calc(var(--visible-height, 100dvh) * .04), 16px);
+  margin: 0;
+  padding: clamp(16px, calc(var(--visible-height, 100dvh) * .05), 24px);
+  max-height: calc(var(--name-dialog-max-height) - 2px);
+  overflow: auto;
+  scrollbar-width: none;
+}
+.palette-image-name-dialog form::-webkit-scrollbar { display: none; }
 .palette-image-name-dialog h2 {
   margin: 0 36px 0 0;
   font: 400 25px/1.18 var(--heading-font);

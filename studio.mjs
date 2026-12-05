@@ -381,9 +381,35 @@ function setNotice(text, persistent = false) {
   setNoticeText(byId('notice'), text);
   if (text && !persistent) messageTimer.start(4500);
 }
+function luminance(rgb) {
+  const [r, g, b] = rgb.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 function contrast(rgb) {
-  const [r, g, b] = rgb.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#171717' : '#ffffff';
+  return luminance(rgb) > 0.179 ? '#171717' : '#ffffff';
+}
+function contrastRatio(a, b) {
+  return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+}
+const selectionInk = [23 / 255, 247 / 255].map(value => luminance([value, value, value]));
+const selectionSurface = luminance([53 / 255, 53 / 255, 53 / 255]);
+function updateSelectionColor(rgb) {
+  let background = '#bdb6af';
+  let text = '#171717';
+  // Tint the middle swatch toward white until it stands out on the dark surfaces.
+  for (let step = 0; step <= 20; step++) {
+    const tint = rgb.map(channel => Math.round(lerp(clamp(channel), 1, step / 20) * 255) / 255);
+    const light = luminance(tint);
+    const darkContrast = contrastRatio(light, selectionInk[0]);
+    const lightContrast = contrastRatio(light, selectionInk[1]);
+    if (!(light > selectionSurface && contrastRatio(light, selectionSurface) >= 3 &&
+        Math.max(darkContrast, lightContrast) >= 4.5)) continue;
+    background = hex(tint);
+    text = darkContrast >= lightContrast ? '#171717' : '#f7f7f7';
+    break;
+  }
+  document.documentElement.style.setProperty('--selection-background', background);
+  document.documentElement.style.setProperty('--selection-text', text);
 }
 let pointerSwatch = null;
 let focusedSwatch = null;
@@ -497,6 +523,7 @@ function updatePalette() {
   const positions = palettePositions(state.colorCount, state.shift);
   paletteSamples = samplePaletteCurve(state.controls, space, positions.length, positions, state.freeHandles);
   drawPaletteMark(paletteSamples.map(sample => hex(sample.rgb)));
+  updateSelectionColor(paletteSamples[Math.floor(paletteSamples.length / 2)].rgb);
   syncSwatches();
   if (state.selected !== null && isEndpoint(state.selected)) editor.syncColor(state.controls[state.selected]);
   byId('color-count').textContent = state.colorCount;
