@@ -38,7 +38,7 @@ function paintBackground(ctx) {
 
 function drawHero(ctx, { space, camera, ...scene }) {
   // Draw at app-like logical dimensions, with a fixed PNG pixel density.
-  const viewport = { width: 432, height: 456, dpi: 2.5 };
+  const viewport = { width: 432, height: 472, dpi: 2.5 };
   const plot = document.createElement('canvas');
   const { project } = cameraTransform({ ...camera, zoom: 1 }, 0, 0, 1);
   const points = [
@@ -46,13 +46,13 @@ function drawHero(ctx, { space, camera, ...scene }) {
     ...scene.controls.map((rgb, index) => controlPosition(space, rgb, scene.freeHandles[index])),
     ...scene.path.map(sample => space === scene.drawingSpace ? sample.position : positionOf(space, sample.rgb)),
   ].map(project);
-  // Keep the current viewing angle and zoom, reducing the zoom only when the
-  // volume or a free handle would exceed the poster's margins.
+  // Enlarge the current projection for the portrait, while keeping the
+  // volume and any free handles within the poster's margins.
   const plotScale = Math.min(viewport.width / 3.65, viewport.height / 3.35);
   const xExtent = Math.max(1, ...points.map(([x]) => Math.abs(x)));
   const yExtent = Math.max(1, ...points.map(([, y]) => Math.abs(y)));
-  const zoom = Math.min(camera.zoom,
-    (viewport.width / 2 - 40) / (plotScale * xExtent),
+  const zoom = Math.min(camera.zoom * 1.2,
+    (viewport.width / 2 - 38) / (plotScale * xExtent),
     (viewport.height / 2 - 40) / (plotScale * yExtent));
   drawPlot(plot, space, { ...camera, zoom }, {
     ...scene,
@@ -78,20 +78,23 @@ function drawHero(ctx, { space, camera, ...scene }) {
   layer.fillStyle = edge;
   layer.fillRect(0, 0, plot.width, plot.height);
   layer.restore();
-  ctx.drawImage(plot, 0, 40);
+  ctx.drawImage(plot, 0, 100);
 }
 
-export function shareSwatchLayout(count) {
+export function shareSwatchLayout(count, nameTop) {
   const gap = 16;
-  const rowGap = 28;
-  const labelBand = 55;
+  const rowGap = 19;
+  const labelBand = 49;
   const maxColumns = Math.floor((contentWidth + gap) / (140 + gap));
   const rows = Math.ceil(count / maxColumns);
   const columns = Math.ceil(count / rows);
-  const top = rows === 1 ? 1320 : 1300;
-  const swatchWidth = Math.min(250, (contentWidth - gap * (columns - 1)) / columns);
-  const rowHeight = Math.floor((bottomSafe - top - rowGap * (rows - 1)) / rows);
-  const swatchHeight = Math.min(rows === 1 ? 190 : 146, rowHeight - labelBand);
+  const start = rows === 1 ? 1290 : 1252;
+  const available = nameTop - 30 - start;
+  const swatchWidth = (contentWidth - gap * (columns - 1)) / columns;
+  const rowHeight = Math.floor((available - rowGap * (rows - 1)) / rows);
+  const swatchHeight = Math.min(rows === 1 ? 185 : 116, rowHeight - labelBand);
+  const gridHeight = rows * (swatchHeight + labelBand) + (rows - 1) * rowGap;
+  const top = start + Math.floor((available - gridHeight) / 2);
   const slots = Array.from({ length: count }, (_, index) => {
     const row = Math.floor(index / columns);
     const inRow = Math.min(columns, count - row * columns);
@@ -104,9 +107,8 @@ export function shareSwatchLayout(count) {
   return { slots, swatchWidth, swatchHeight, hexSize: 29 };
 }
 
-export function fitShareTitle(name, measure) {
+export function fitShareTitle(name, measure, fullSize = 62, minSize = 36) {
   const maxWidth = contentWidth - 16;
-  const fullSize = 62;
   if (measure(name) <= maxWidth) return { lines: [name], size: fullSize, maxWidth };
 
   function balance(parts, separator) {
@@ -122,16 +124,16 @@ export function fitShareTitle(name, measure) {
   // Prefer a natural line break. Only split a long word if fitting it in one
   // piece would shrink the title below a comfortable reading size.
   const words = balance(name.split(/\s+/), ' ');
-  const split = words && words.span <= maxWidth * fullSize / 36
+  const split = words && words.span <= maxWidth * fullSize / minSize
     ? words
     : balance(Array.from(name), '');
-  if (!split) return { lines: [name], size: 36, maxWidth };
+  if (!split) return { lines: [name], size: minSize, maxWidth };
   const size = Math.min(fullSize, Math.floor(maxWidth * fullSize / split.span));
-  return { lines: split.lines, size: Math.max(36, size), maxWidth };
+  return { lines: split.lines, size: Math.max(minSize, size), maxWidth };
 }
 
-function drawSwatches(ctx, colors) {
-  const { slots, swatchWidth, swatchHeight, hexSize } = shareSwatchLayout(colors.length);
+function drawSwatches(ctx, colors, nameTop) {
+  const { slots, swatchWidth, swatchHeight, hexSize } = shareSwatchLayout(colors.length, nameTop);
   ctx.font = hexSize + 'px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -146,11 +148,45 @@ function drawSwatches(ctx, colors) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#eeedef';
-    ctx.fillText(color, x + swatchWidth / 2, y + swatchHeight + 30);
+    ctx.fillText(color, x + swatchWidth / 2, y + swatchHeight + 27);
   }
 }
 
-export function createPaletteImage(colors, scene, name) {
+function measureTextBlock(ctx, text, family, weight, fullSize, minSize) {
+  const font = size => `${weight} ${size}px ${family}`;
+  ctx.font = font(fullSize);
+  const { lines, size, maxWidth } = fitShareTitle(text, line => ctx.measureText(line).width, fullSize, minSize);
+  ctx.font = font(size);
+  let height = 0;
+  const positioned = lines.map((line, i) => {
+    const { actualBoundingBoxAscent, actualBoundingBoxDescent } = ctx.measureText(line);
+    const baseline = height + actualBoundingBoxAscent;
+    height = baseline + actualBoundingBoxDescent + (i < lines.length - 1 ? 8 : 0);
+    return { line, baseline };
+  });
+  return { font: font(size), positioned, height, maxWidth };
+}
+
+function drawNameBlock(ctx, name, label) {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const caption = measureTextBlock(ctx, label, '"Nunito Sans", sans-serif', 600, 32, 24);
+  const title = measureTextBlock(ctx, name, '"Averia Serif Libre", Georgia, serif', 400, 62, 36);
+  const titleTop = bottomSafe - 16 - title.height;
+  const labelTop = titleTop - 15 - caption.height;
+  for (const [block, top, color] of [[caption, labelTop, '#c9c6ca'], [title, titleTop, '#f6f3f4']]) {
+    ctx.font = block.font;
+    ctx.fillStyle = color;
+    for (const { line, baseline } of block.positioned) {
+      ctx.fillText(line, margin, top + baseline, block.maxWidth);
+    }
+  }
+  return labelTop;
+}
+
+export const defaultShareLabel = 'My new color combo';
+
+export function createPaletteImage(colors, scene, name, label = defaultShareLabel) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -162,16 +198,8 @@ export function createPaletteImage(colors, scene, name) {
   ctx.fillStyle = '#c9c6ca';
   ctx.fillText('color coordinates.XYZ', 76, 84);
 
-  ctx.textAlign = 'center';
-  ctx.font = '400 62px "Averia Serif Libre", Georgia, serif';
-  ctx.fillStyle = '#f6f3f4';
-  const { lines, size, maxWidth } = fitShareTitle(name, text => ctx.measureText(text).width);
-  ctx.font = `400 ${size}px "Averia Serif Libre", Georgia, serif`;
-  for (const [i, line] of lines.entries()) {
-    const y = lines.length === 1 ? 1202 : 1202 + (i - .5) * (size + 5);
-    ctx.fillText(line, width / 2, y, maxWidth);
-  }
-  drawSwatches(ctx, colors);
+  const nameTop = drawNameBlock(ctx, name, label);
+  drawSwatches(ctx, colors, nameTop);
 
   // Encode synchronously so share and clipboard calls retain the click's
   // user activation, including on browsers with stricter clipboard gestures.

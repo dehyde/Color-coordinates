@@ -1592,7 +1592,7 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 .format-toggle::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); }
 .export-menu { position: absolute; right: 0; top: calc(100% + 6px); padding: 4px; background: #252525; border: 1px solid #505050; border-radius: 6px; box-shadow: 0 5px 16px #0005; }
 .export-menu button { width: 100%; text-align: left; }
-.palette-image-name {
+.palette-image-field {
   display: block;
   min-width: 190px;
   margin: 4px 4px 2px;
@@ -1600,7 +1600,7 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   color: #d0cdcb;
   font: 600 12px/1.4 var(--body-font);
 }
-.palette-image-name input {
+.palette-image-field input {
   display: block;
   width: 100%;
   margin-top: 4px;

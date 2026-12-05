@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs?v=swatch-layout';
+import { createPaletteImage } from './palette-image.mjs?v=share-file';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
@@ -48,6 +48,7 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   paletteCopy.append(bar.querySelector('.copy-action .export-menu').cloneNode(true));
   const menus = [...bar.querySelectorAll('details'), paletteCopy];
   const nameInput = bar.querySelector('#palette-image-name');
+  const labelInput = bar.querySelector('#palette-image-label');
   const shareMenu = nameInput.closest('details');
   let lastPalette, suggestedName;
   function syncName(colors) {
@@ -97,11 +98,12 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     try {
       syncName(colors);
       const name = nameInput.value.trim() || suggestedName;
-      const file = createPaletteImage(colors, getImageScene(), name);
+      const label = labelInput.value.trim() || labelInput.defaultValue;
+      const file = createPaletteImage(colors, getImageScene(), name, label);
       if (action === 'image') {
         try {
           if (navigator.canShare?.({ files: [file] })) {
-            await navigator.share({ files: [file], title: 'Color Coordinates palette' });
+            await navigator.share({ files: [file] });
             return;
           }
         } catch (error) {
