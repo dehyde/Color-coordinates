@@ -1,6 +1,6 @@
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=palette-name';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=swatch-layout';
 import {
   clamp,
   editableColor,

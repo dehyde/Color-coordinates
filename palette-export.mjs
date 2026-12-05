@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs?v=palette-name';
+import { createPaletteImage } from './palette-image.mjs?v=swatch-layout';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 

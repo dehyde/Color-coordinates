@@ -4,6 +4,9 @@ import { drawPlot } from './plot.mjs?v=portrait-volume';
 
 const width = 1080;
 const height = 1920;
+const margin = 76;
+const contentWidth = width - 2 * margin;
+const bottomSafe = height - 120;
 
 let grain;
 function paintBackground(ctx) {
@@ -78,22 +81,63 @@ function drawHero(ctx, { space, camera, ...scene }) {
   ctx.drawImage(plot, 0, 40);
 }
 
-function drawSwatches(ctx, colors) {
-  const twoRows = colors.length > 6;
-  const columns = twoRows ? Math.ceil(colors.length / 2) : colors.length;
+export function shareSwatchLayout(count) {
   const gap = 16;
-  const swatchWidth = (width - 152 - gap * (columns - 1)) / columns;
-  const swatchHeight = twoRows ? 114 : 190;
-  ctx.font = '29px monospace';
+  const rowGap = 28;
+  const labelBand = 55;
+  const maxColumns = Math.floor((contentWidth + gap) / (140 + gap));
+  const rows = Math.ceil(count / maxColumns);
+  const columns = Math.ceil(count / rows);
+  const top = rows === 1 ? 1320 : 1300;
+  const swatchWidth = Math.min(250, (contentWidth - gap * (columns - 1)) / columns);
+  const rowHeight = Math.floor((bottomSafe - top - rowGap * (rows - 1)) / rows);
+  const swatchHeight = Math.min(rows === 1 ? 190 : 146, rowHeight - labelBand);
+  const slots = Array.from({ length: count }, (_, index) => {
+    const row = Math.floor(index / columns);
+    const inRow = Math.min(columns, count - row * columns);
+    const rowWidth = inRow * swatchWidth + (inRow - 1) * gap;
+    return {
+      x: (width - rowWidth) / 2 + (index % columns) * (swatchWidth + gap),
+      y: top + row * (swatchHeight + labelBand + rowGap),
+    };
+  });
+  return { slots, swatchWidth, swatchHeight, hexSize: 29 };
+}
+
+export function fitShareTitle(name, measure) {
+  const maxWidth = contentWidth - 16;
+  const fullSize = 62;
+  if (measure(name) <= maxWidth) return { lines: [name], size: fullSize, maxWidth };
+
+  function balance(parts, separator) {
+    let best;
+    for (let i = 1; i < parts.length; i++) {
+      const lines = [parts.slice(0, i).join(separator), parts.slice(i).join(separator)];
+      const span = Math.max(...lines.map(measure));
+      if (!best || span < best.span) best = { lines, span };
+    }
+    return best;
+  }
+
+  // Prefer a natural line break. Only split a long word if fitting it in one
+  // piece would shrink the title below a comfortable reading size.
+  const words = balance(name.split(/\s+/), ' ');
+  const split = words && words.span <= maxWidth * fullSize / 36
+    ? words
+    : balance(Array.from(name), '');
+  if (!split) return { lines: [name], size: 36, maxWidth };
+  const size = Math.min(fullSize, Math.floor(maxWidth * fullSize / split.span));
+  return { lines: split.lines, size: Math.max(36, size), maxWidth };
+}
+
+function drawSwatches(ctx, colors) {
+  const { slots, swatchWidth, swatchHeight, hexSize } = shareSwatchLayout(colors.length);
+  ctx.font = hexSize + 'px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   for (const [i, color] of colors.entries()) {
-    const row = Math.floor(i / columns);
-    const count = Math.min(columns, colors.length - row * columns);
-    const rowWidth = count * swatchWidth + (count - 1) * gap;
-    const x = (width - rowWidth) / 2 + (i % columns) * (swatchWidth + gap);
-    const y = twoRows ? 1280 + row * 200 : 1320;
+    const { x, y } = slots[i];
     ctx.beginPath();
     ctx.roundRect(x, y, swatchWidth, swatchHeight, 20);
     ctx.fillStyle = color;
@@ -121,7 +165,12 @@ export function createPaletteImage(colors, scene, name) {
   ctx.textAlign = 'center';
   ctx.font = '400 62px "Averia Serif Libre", Georgia, serif';
   ctx.fillStyle = '#f6f3f4';
-  ctx.fillText(name, width / 2, 1202, width - 152);
+  const { lines, size, maxWidth } = fitShareTitle(name, text => ctx.measureText(text).width);
+  ctx.font = `400 ${size}px "Averia Serif Libre", Georgia, serif`;
+  for (const [i, line] of lines.entries()) {
+    const y = lines.length === 1 ? 1202 : 1202 + (i - .5) * (size + 5);
+    ctx.fillText(line, width / 2, y, maxWidth);
+  }
   drawSwatches(ctx, colors);
 
   // Encode synchronously so share and clipboard calls retain the click's

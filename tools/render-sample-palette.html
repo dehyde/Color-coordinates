@@ -11,7 +11,7 @@
   <script type="module">
     import { homeCamera } from '../camera.mjs?v=curve-routes';
     import { fromHex, hex, palettePositions, samplePaletteCurve, spaces } from '../model.mjs?v=no-hue-badge';
-    import { createPaletteImage } from '../palette-image.mjs?v=palette-name';
+    import { createPaletteImage } from '../palette-image.mjs?v=swatch-layout';
     import { generatePaletteName } from '../palette-name.mjs';
 
     await Promise.all([
@@ -21,7 +21,9 @@
     const controls = ['#EE607D', '#FFF08D', '#843DDA', '#58CBEA'].map(fromHex);
     const space = spaces.rgb;
     const path = samplePaletteCurve(controls, space, 161);
-    const samples = samplePaletteCurve(controls, space, 5, palettePositions(5, 0));
+    const requested = Number(new URLSearchParams(location.search).get('colors'));
+    const count = Number.isInteger(requested) && requested >= 2 && requested <= 12 ? requested : 5;
+    const samples = samplePaletteCurve(controls, space, count, palettePositions(count, 0));
     const colors = samples.map(sample => hex(sample.rgb));
     const name = generatePaletteName(colors);
     const file = createPaletteImage(colors, {
@@ -31,7 +33,10 @@
     const url = URL.createObjectURL(file);
     document.querySelector('#preview').src = url;
     const download = document.querySelector('#download');
+    const filename = count === 5 ? 'sample-share.png' : 'sample-share-' + count + '.png';
     download.href = url;
+    download.download = filename;
+    download.textContent = 'Download ' + filename;
     download.hidden = false;
   </script>
 </body>
