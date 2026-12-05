@@ -1813,6 +1813,12 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   html:not([data-guided]) .brand { font-size: clamp(14px, 4.6vw, 18px); gap: 8px; letter-spacing: -.7px; white-space: nowrap; }
   html:not([data-guided]) .mark { width: 28px; height: 28px; }
   html:not([data-guided]) .palette-actions { margin-left: auto; }
+  html:not([data-guided]) .palette-controls button {
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -9px;
+  }
+  html:not([data-guided]) #palette-shift { top: -10px; height: 44px; }
   .palette-actions .share-toggle { min-width: 44px; justify-content: center; }
   html:not([data-guided]) .palette-actions .share-toggle { min-height: 44px; }
   html:is(:not([data-guided]), [data-story-exit]) .stage-foot { top: 75px; font-size: 10px; gap: 18px; }
@@ -1858,7 +1864,7 @@ html[data-guided]:not([data-welcome]) .about-menu { opacity: 0; visibility: hidd
 html[data-guided] .about-menu { margin-left: auto; }
 @media (max-width: 620px) {
   .about-menu { margin-left: 0; }
-  .about-menu summary { width: 40px; height: 40px; }
+  .about-menu summary { width: 44px; height: 44px; }
 }
 
 #story-silhouette {

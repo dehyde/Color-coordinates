@@ -18,7 +18,7 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=save-share';
+import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=palette-clearance';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
 import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=story-wheel';
@@ -27,6 +27,7 @@ import { createEndpointEditor } from './endpoint-editor.mjs?v=notice-motion';
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId('plot');
+const paletteTitle = byId('palette-title');
 const desktopPlotLabel = canvas.getAttribute('aria-label');
 const dragHint = byId('drag-hint');
 const restingHint = dragHint.textContent;
@@ -320,6 +321,21 @@ function paint(timestamp = performance.now()) {
   }
   const storySilhouette = byId('story-silhouette');
   if (storySilhouette && !scene.storySilhouette) storySilhouette.getContext('2d').clearRect(0, 0, storySilhouette.width, storySilhouette.height);
+  if (!document.documentElement.hasAttribute('data-guided')) {
+    const plot = canvas.getBoundingClientRect();
+    const heading = paletteTitle.getBoundingClientRect();
+    if (heading.width && heading.right > plot.left && heading.left < plot.right &&
+        heading.bottom > plot.top && heading.top < plot.bottom) {
+      const xScale = canvas.clientWidth / plot.width;
+      const yScale = canvas.clientHeight / plot.height;
+      scene.axisLabelReserved = {
+        left: (heading.left - plot.left - 4) * xScale,
+        right: (heading.right - plot.left + 4) * xScale,
+        top: (heading.top - plot.top - 4) * yScale,
+        bottom: (heading.bottom - plot.top + 4) * yScale,
+      };
+    }
+  }
   layout = drawPlot(canvas, spaces[state.key], viewCamera, scene);
   if (presentation) {
     story?.positionPlot(layout);
@@ -1098,8 +1114,9 @@ if (guided) {
 state.controls = presets[0].stops.map(fromHex);
 let shareError;
 if (!guided) {
+  const hasSharedPalette = location.hash.startsWith('#palette=');
   try {
-    if (location.hash.startsWith('#palette=')) {
+    if (hasSharedPalette) {
       Object.assign(state, readSharedPalette(location.hash));
     } else if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
       const saved = sessionStorage.getItem(recoveryKey);
@@ -1110,8 +1127,12 @@ if (!guided) {
       }
     }
   } catch (error) {
-    shareError = location.hash.startsWith('#palette=') ? error.message
+    shareError = hasSharedPalette ? error.message
       : 'The palette from this tab could not be restored. Showing the starting palette.';
+    if (hasSharedPalette) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      savePlayground();
+    }
   }
 }
 function labelSpaceControls() {

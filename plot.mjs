@@ -754,7 +754,7 @@ function pointTagBounds(x, y) {
   return { left: x + 14, top: y - 19, right: x + 39, bottom: y - 2 };
 }
 
-function placeLabel(x, y, labelWidth, width, height, obstacles, direction) {
+function placeLabel(x, y, labelWidth, width, height, obstacles, direction, reserved) {
   let best,
     minimumOverlap = Infinity;
   for (const gap of [10, 26, 46]) {
@@ -771,6 +771,8 @@ function placeLabel(x, y, labelWidth, width, height, obstacles, direction) {
         right: left + labelWidth + 3,
         bottom: middle + 8,
       };
+      if (reserved && box.left < reserved.right && box.right > reserved.left &&
+          box.top < reserved.bottom && box.bottom > reserved.top) continue;
       const overlap = obstacles.reduce(
         (area, other) =>
           area +
@@ -785,10 +787,13 @@ function placeLabel(x, y, labelWidth, width, height, obstacles, direction) {
       if (overlap === 0) return best;
     }
   }
+  if (!best && reserved?.top >= 24) {
+    return placeLabel(x, y, labelWidth, width, reserved.top, obstacles, direction);
+  }
   return best;
 }
 
-function drawAxisLabels(ctx, axes, project, width, height, obstacles) {
+function drawAxisLabels(ctx, axes, project, width, height, obstacles, reserved) {
   ctx.save();
   ctx.font = '500 11px ui-monospace, monospace';
   ctx.textAlign = 'left';
@@ -803,7 +808,8 @@ function drawAxisLabels(ctx, axes, project, width, height, obstacles) {
     // Growing axes keep the same label bearing all the way to their full tip.
     const [endX, endY] = fullPosition ? project(fullPosition) : [x, y];
     const direction = Math.atan2(endY - height / 2, endX - width / 2);
-    const best = placeLabel(x, y, labelWidth, width, height, obstacles, direction);
+    const best = placeLabel(x, y, labelWidth, width, height, obstacles, direction, reserved);
+    if (!best) continue;
     ctx.save();
     ctx.globalAlpha *= opacity;
     const nearX = Math.max(best.box.left, Math.min(x, best.box.right));
@@ -1061,7 +1067,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     if (labelOpacity > 0) {
       ctx.save();
       ctx.globalAlpha *= labelOpacity;
-      drawAxisLabels(ctx, axes, project, w, h, obstacles);
+      drawAxisLabels(ctx, axes, project, w, h, obstacles, scene.axisLabelReserved);
       ctx.restore();
     }
     ctx.restore();
