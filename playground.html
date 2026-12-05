@@ -26,7 +26,7 @@
     </script>
     <link rel="stylesheet" href="story.css?v=original-welcome">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-    <link rel="stylesheet" href="studio.css?v=share-emphasis" />
+    <link rel="stylesheet" href="studio.css?v=share-glow" />
   </head>
   <body>
     <header class="top">
@@ -34,23 +34,16 @@
         <svg class="mark" aria-hidden="true" viewBox="-17 -18 34 36"></svg>color coordinates.XYZ
       </a>
       <nav class="palette-actions" aria-label="Palette actions">
-        <div class="copy-action">
-          <button type="button" data-export="css" title="Copy palette as CSS custom properties">Copy palette</button>
-          <details name="palette-menu">
-            <summary class="format-toggle" aria-label="Choose a copy format"></summary>
-            <div class="export-menu">
-              <button type="button" data-export="css">Copy CSS variables</button>
-              <button type="button" data-export="json">Copy JSON array</button>
-            </div>
-          </details>
-        </div>
         <details name="palette-menu">
-          <summary class="share-toggle">
+          <summary class="share-toggle" aria-label="Share">
             <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
-            <span>Share<span class="share-expanded"> your palette</span></span>
+            <span>Share</span>
           </summary>
-          <div class="export-menu">
-            <button type="button" data-export="link">Copy link</button>
+          <div class="export-menu save-share-menu">
+            <div class="share-primary-actions">
+              <button type="button" data-export="share-link">Share link</button>
+              <button type="button" data-export="image">Share image</button>
+            </div>
             <label class="palette-image-field">
               Palette label
               <input id="palette-image-label" type="text" maxlength="64" list="palette-image-labels" value="My new color combo" autocomplete="off">
@@ -66,7 +59,12 @@
               Palette name
               <input id="palette-image-name" type="text" maxlength="48" autocomplete="off">
             </label>
-            <button type="button" data-export="image">Share image</button>
+            <hr>
+            <div class="palette-copy-formats">
+              <button type="button" data-export="css">Copy CSS variables</button>
+              <button type="button" data-export="json">Copy JSON array</button>
+            </div>
+            <button type="button" data-export="link">Copy link</button>
             <button type="button" data-export="png">Download palette PNG</button>
           </div>
         </details>
@@ -308,6 +306,6 @@
       </div>
     </aside>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=share-emphasis"></script>
+    <script type="module" src="studio.mjs?v=export-contour"></script>
   </body>
 </html>

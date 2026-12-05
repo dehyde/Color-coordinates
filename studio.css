@@ -1588,43 +1588,43 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 .palette-actions .share-toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-inline: 13px;
+  gap: 5px;
+  padding-inline: 10px;
   border-radius: 999px;
-  background: #e3e0dd;
-  color: #1c1c1c;
-  font-weight: 750;
+  background: rgb(255 255 255 / 11%);
+  color: #f1eeea;
+  font-size: 13px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
 }
-.palette-actions .share-toggle:hover,
-.palette-actions details[open] .share-toggle { background: #f8f6f4; color: #1c1c1c; }
+.palette-actions .share-toggle:hover { background: rgb(255 255 255 / 16%); color: #f1eeea; }
+.palette-actions details[open] .share-toggle { background: rgb(255 255 255 / 21%); color: #f1eeea; }
 .share-toggle:focus-visible { outline: 2px solid #faf7f4; outline-offset: 4px; }
 .share-toggle svg { flex: none; }
-.share-expanded { display: none; }
-.palette-actions .share-toggle[data-palette-edited] {
-  background: #f8f6f4;
-  background: linear-gradient(105deg,
-    color-mix(in srgb, var(--share-start) 30%, #fff),
-    color-mix(in srgb, var(--share-end) 30%, #fff));
-  color: #161616;
-  box-shadow: 0 0 0 1px #fff7;
-  animation: palette-share-ready 650ms ease-out;
-}
-@keyframes palette-share-ready {
-  45% { box-shadow: 0 0 0 4px #fff5, 0 0 16px #fff5; }
-}
-@media (min-width: 761px) {
-  .share-toggle[data-palette-edited] .share-expanded { display: inline; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .palette-actions .share-toggle[data-palette-edited] { animation: none; }
-}
 :is(.palette-actions, .palette-copy) summary { list-style: none; }
 :is(.palette-actions, .palette-copy) summary::-webkit-details-marker { display: none; }
-.copy-action { display: flex; align-items: stretch; background: #323232; border: 1px solid #505050; border-radius: 6px; }
-.copy-action .format-toggle { height: 100%; display: grid; place-items: center; border-left: 1px solid #484848; border-radius: 0 5px 5px 0; }
-.format-toggle::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); }
 .export-menu { position: absolute; right: 0; top: calc(100% + 6px); padding: 4px; background: #252525; border: 1px solid #505050; border-radius: 6px; box-shadow: 0 5px 16px #0005; }
 .export-menu button { width: 100%; text-align: left; }
+.save-share-menu {
+  width: min(254px, calc(100vw - 32px));
+  max-height: calc(100dvh - 82px);
+  overflow-y: auto;
+}
+.share-primary-actions {
+  padding: 2px;
+  border-radius: 5px;
+  background: #373533;
+}
+.palette-actions .share-primary-actions button {
+  color: #f5f1ed;
+  font-weight: 750;
+}
+.palette-actions .share-primary-actions button:hover { background: #4a4643; }
+.save-share-menu hr {
+  margin: 5px 6px;
+  border: 0;
+  border-top: 1px solid #515151;
+}
 .palette-image-field {
   display: block;
   min-width: 190px;
@@ -1722,7 +1722,6 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   html:not([data-guided]) .brand { font-size: clamp(14px, 4.6vw, 18px); gap: 8px; letter-spacing: -.7px; white-space: nowrap; }
   html:not([data-guided]) .mark { width: 28px; height: 28px; }
   html:not([data-guided]) .palette-actions { margin-left: auto; }
-  html:not([data-guided]) .palette-actions .copy-action { display: none; }
   html:not([data-guided]) .palette-actions summary { min-height: 40px; display: flex; align-items: center; }
   html:is(:not([data-guided]), [data-story-exit]) .stage-foot { top: 75px; font-size: 10px; gap: 18px; }
   html:is(:not([data-guided]), [data-story-exit]) .linked { top: 101px; }
@@ -1795,7 +1794,6 @@ html[data-welcome] .top { z-index: 9; }
 /* In landscape keep the cube on the same side as the last demonstration. */
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 540px) and (max-width: 1024px) {
   html:not([data-guided]) .top { height: 48px; min-height: 48px; padding-block: 0; }
-  html:not([data-guided]) .palette-actions .copy-action { display: none; }
   html:not([data-guided]) #plot { left: 47%; top: 48px; width: 52%; height: calc(100% - 48px); }
   html:is(:not([data-guided]), [data-story-exit]) .linked { left: 24%; top: max(52px, calc(50% - 118px)); }
   html:not([data-guided]) .palette { left: 24%; width: 43%; bottom: max(2px, calc(50% - 145px)); }

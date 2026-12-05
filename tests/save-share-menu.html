@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Share menu test</title>
+<pre id="results">Running…</pre>
+<iframe title="Playground" width="1000" height="760"></iframe>
+<script type="module">
+  import { readSharedPalette } from '../palette-export.mjs';
+
+  const frame = document.querySelector('iframe');
+  const result = document.querySelector('#results');
+  const check = (condition, message) => { if (!condition) throw Error(message); };
+  frame.addEventListener('load', async () => {
+    const { contentDocument: doc, contentWindow: win } = frame;
+    if (!win.location.pathname.endsWith('/playground.html')) return;
+    const menu = doc.querySelector('.save-share-menu');
+    const disclosure = menu.closest('details');
+    const trigger = disclosure.querySelector('summary');
+    let copied, shared, canShare = true;
+    Object.defineProperty(win.navigator, 'clipboard', { value: {
+      writeText: async value => { copied = value; },
+    } });
+    Object.defineProperty(win.navigator, 'canShare', { value: () => canShare });
+    Object.defineProperty(win.navigator, 'share', { value: async value => { shared = value; } });
+
+    try {
+      check(doc.querySelectorAll('.palette-actions summary').length === 1, 'Use a single header disclosure');
+      check(trigger.getAttribute('aria-label') === 'Share', 'The disclosure should have an accessible name');
+      const actions = [...menu.querySelectorAll('button[data-export]')].map(button => button.dataset.export);
+      check(actions.join() === 'share-link,image,css,json,link,png', 'Preserve the actions and their priority');
+      doc.querySelector('#color-increase').click();
+      check(trigger.textContent.trim() === 'Share', 'Palette edits should keep the same visible label');
+
+      const choose = async action => {
+        trigger.focus();
+        trigger.click();
+        check(disclosure.open, 'The disclosure should open');
+        menu.querySelector('[data-export="' + action + '"]').click();
+        await Promise.resolve();
+        check(!disclosure.open && doc.activeElement === trigger, 'Return focus to the disclosure');
+      };
+      await choose('share-link');
+      check(Object.keys(shared).join() === 'url', 'Native link sharing should send only the URL');
+      check(readSharedPalette(new URL(shared.url).hash).colorCount === 6, 'Share the edited palette');
+      canShare = false;
+      await choose('share-link');
+      check(copied === shared.url, 'Copy the same URL when native share is unavailable');
+      canShare = true;
+      copied = null;
+      await choose('link');
+      check(copied === shared.url, 'Keep explicit Copy link available');
+
+      const colors = [...doc.querySelectorAll('.swatch .value')].map(el => el.textContent);
+      await choose('json');
+      check(JSON.parse(copied).join() === colors.join(), 'JSON should include the current colors');
+      const inline = doc.querySelector('.palette-copy');
+      inline.querySelector('summary').click();
+      inline.querySelector('[data-export="css"]').click();
+      check(colors.every((color, i) => copied.includes('--color-' + (i + 1) + ': ' + color)), 'Preserve inline CSS copy');
+
+      trigger.click();
+      trigger.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      check(!disclosure.open, 'Escape should close the panel');
+      trigger.click();
+      doc.querySelector('main').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+      check(!disclosure.open, 'An outside pointer should close the panel');
+      result.textContent = 'PASS: combined menu, live links, formats, focus and dismissal.';
+    } catch (error) {
+      result.textContent = 'FAIL: ' + error.message;
+      throw error;
+    }
+  });
+  frame.src = '../playground.html';
+</script>

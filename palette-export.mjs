@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs?v=share-emphasis';
+import { createPaletteImage } from './palette-image.mjs?v=export-contour';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
@@ -45,7 +45,9 @@ export function readSharedPalette(hash) {
 }
 
 export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify, getImageScene) {
-  paletteCopy.append(bar.querySelector('.copy-action .export-menu').cloneNode(true));
+  const copyFormats = bar.querySelector('.palette-copy-formats').cloneNode(true);
+  copyFormats.classList.add('export-menu');
+  paletteCopy.append(copyFormats);
   const menus = [...bar.querySelectorAll('details'), paletteCopy];
   const nameInput = bar.querySelector('#palette-image-name');
   const labelInput = bar.querySelector('#palette-image-label');
@@ -88,10 +90,23 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
       window.prompt('Copy ' + label.toLowerCase(), text);
     }
   }
+  async function shareLink(url) {
+    const data = { url };
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
+        await navigator.share(data);
+        return;
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+    return copy(url, 'Editable link');
+  }
   async function exportPalette(event) {
     const action = event.target.closest('[data-export]')?.dataset.export;
     if (!action) return;
     closeMenus(true);
+    if (action === 'share-link') return shareLink(getLink());
     if (action === 'link') return copy(getLink(), 'Editable link');
     const colors = getColors();
     if (action === 'css' || action === 'json') return copy(paletteText(colors, action), action.toUpperCase() + ' palette');

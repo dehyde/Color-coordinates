@@ -43,7 +43,7 @@ function colorPoint(ctx, x, y, radius, rgb) {
   disc(ctx, x, y, Math.max(0, radius - 3.2), hex(rgb));
 }
 
-const contourOpacity = 0.06;
+export const contourOpacity = 0.06;
 export const axisFocusStrength = space => space === spaces.rgb ? 0.6 : 0.85;
 export const channelDragGridEmphasis = -1;
 const contourColor = '#ffffff';
@@ -193,7 +193,7 @@ function meshFootprint(triangles, project) {
   return path;
 }
 
-export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity, shadowContext = ctx) {
+export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity, shadowContext = ctx, outlineWidth = 1) {
   const expansion = (64 * zoom) / 0.85;
   const blur = (96 * zoom) / 0.85;
   const padding = expansion + blur * 2;
@@ -285,7 +285,7 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
   outlineContext.strokeStyle = contourColor;
   outlineContext.lineJoin = 'round';
   const contourOffset = (16 * zoom) / 0.85;
-  outlineContext.lineWidth = (contourOffset + 1) * 2;
+  outlineContext.lineWidth = (contourOffset + outlineWidth) * 2;
   outlineContext.fill(path);
   outlineContext.stroke(path);
   outlineContext.globalCompositeOperation = 'destination-out';
@@ -471,6 +471,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
     scene.displayScale ?? 1,
     scene.silhouetteZoom,
     scene.contourOpacity,
+    scene.contourWidth,
     cloudMode,
     scene.showBoundary,
     scene.boundaryWidth,
@@ -560,6 +561,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
           !scene.storySilhouette && scene.silhouetteShadow !== false,
           scene.contourOpacity ?? contourOpacity,
           shadowContext,
+          scene.contourWidth,
         );
 
       }

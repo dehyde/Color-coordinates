@@ -1,6 +1,7 @@
+import { startShareGlow } from './share-glow.mjs';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-emphasis';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=export-contour';
 import {
   clamp,
   editableColor,
@@ -17,7 +18,7 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=share-emphasis';
+import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=save-share';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
 import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=touch-rails';
@@ -32,7 +33,6 @@ const restingHint = dragHint.textContent;
 const orbitHint = byId('orbit-hint');
 const hintBar = document.querySelector('.stage-foot');
 const paletteActions = document.querySelector('.palette-actions');
-const shareToggle = paletteActions.querySelector('.share-toggle');
 const aboutMenu = document.querySelector('.about-menu');
 const aboutSummary = aboutMenu.querySelector('summary');
 const aboutCard = aboutMenu.querySelector('.about-card');
@@ -192,18 +192,8 @@ function savePlayground() {
   // refresh should recover the edited copy instead of reopening the original.
   if (location.hash.startsWith('#palette=')) history.replaceState(history.state, '', location.pathname + location.search);
 }
-function reflectShareColors() {
-  shareToggle.style.setProperty('--share-start', hex(state.controls[0]));
-  shareToggle.style.setProperty('--share-end', hex(state.controls.at(-1)));
-}
-function markPaletteEdited() {
-  if (presentation || document.documentElement.hasAttribute('data-guided') || shareToggle.hasAttribute('data-palette-edited')) return;
-  reflectShareColors();
-  shareToggle.setAttribute('data-palette-edited', '');
-}
 function checkpoint(before) {
   if (presentation || !before || samePalette(before, readPalette())) return;
-  markPaletteEdited();
   savePlayground();
   undo.push(before);
   if (undo.length > 80) undo.shift();
@@ -415,7 +405,6 @@ const editor = createEndpointEditor(byId('endpoint-editor'), (rgb) => {
     return;
   }
   state.controls[state.selected] = rgb;
-  markPaletteEdited();
   setNotice('');
   updatePalette();
   byId('undo').disabled = false;
@@ -502,7 +491,6 @@ function selectPoint(i, focusEditor = false) {
   schedule();
 }
 function updatePalette() {
-  if (shareToggle.hasAttribute('data-palette-edited')) reflectShareColors();
   const space = spaces[state.drawIn];
   curveSamples = samplePaletteCurve(state.controls, space, 161, null, state.freeHandles);
   const positions = palettePositions(state.colorCount, state.shift);
@@ -626,7 +614,6 @@ function switchSpace(key) {
 let clearSpaceTransition = () => {};
 function animateSpaceSwitch(key) {
   if (key === state.key) return;
-  markPaletteEdited();
   clearSpaceTransition();
   if (gesture) finishGesture(true);
   const previous = state.key;
@@ -755,10 +742,7 @@ for (const [key, space] of Object.entries(spaces)) {
   miniatures.set(key, { row, button, canvas: preview });
   button.onclick = () => {
     if (!mobileLayout.matches) return animateSpaceSwitch(key);
-    if (key !== state.key) {
-      markPaletteEdited();
-      switchSpace(key);
-    }
+    if (key !== state.key) switchSpace(key);
     changeDrawingSpace(key);
   };
 }
@@ -782,6 +766,7 @@ bindPaletteExports(paletteActions, document.querySelector('.palette-copy'), () =
     samples: paletteSamples,
     camera: currentViewCamera(),
   }));
+startShareGlow(paletteActions.querySelector('.share-toggle'), () => [hex(state.controls[0]), hex(state.controls.at(-1))]);
 
 for (const [id, change] of [['color-decrease', -1], ['color-increase', 1]]) {
   byId(id).onclick = () => {
