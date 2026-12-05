@@ -1,6 +1,6 @@
 import { cameraTransform } from './camera.mjs?v=curve-routes';
 import { controlPosition, positionOf } from './model.mjs?v=no-hue-badge';
-import { axisFocusStrength, channelDragGridEmphasis, contourOpacity, drawPlot } from './plot.mjs?v=export-contour';
+import { axisFocusStrength, channelDragGridEmphasis, contourOpacity, drawPlot } from './plot.mjs?v=export-grid';
 import { rgbPngParts } from './png-rgb.mjs';
 
 const width = 1080;
@@ -82,7 +82,8 @@ function drawHero(ctx, { space, camera, ...scene }, top, bottom) {
     contourOpacity: contourOpacity * 5,
     contourWidth: 1.15,
     clipCloud: true,
-    gridEmphasis: channelDragGridEmphasis,
+    gridEmphasis: channelDragGridEmphasis / 2,
+    hueOpacity: .8,
     // Sample the live axis fade partway through its transition so labels stay visible.
     axisEmphasis: .5,
     axisFadeStrength: axisFocusStrength(space),

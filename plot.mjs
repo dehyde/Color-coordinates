@@ -663,7 +663,15 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
   return cache.gridAnimating;
 }
 
-export function drawAxes(ctx, axes, project, miniature, amount = miniature ? 1 : 0, hueAxis = null) {
+function axisRamp(ctx, from, to, start, end, opacity) {
+  const ramp = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
+  const alpha = opacity === 1 ? '' : Math.round(opacity * 255).toString(16).padStart(2, '0');
+  ramp.addColorStop(0, hex(start) + alpha);
+  ramp.addColorStop(1, hex(end) + alpha);
+  return ramp;
+}
+
+export function drawAxes(ctx, axes, project, miniature, amount = miniature ? 1 : 0, hueAxis = null, hueOpacity = 1) {
   const segments = [];
   for (const axis of axes) {
     const path = axis.points.map(({ position }) => project(position));
@@ -673,22 +681,21 @@ export function drawAxes(ctx, axes, project, miniature, amount = miniature ? 1 :
         to: path[i],
         start: axis.points[i - 1].color,
         end: axis.points[i].color,
+        opacity: axis === hueAxis ? hueOpacity : 1,
         depth: (path[i - 1][2] + path[i][2]) / 2,
         width: 1.7 - 0.5 * amount - (axis === hueAxis ? 0.45 * amount : 0),
       });
     }
   }
   segments.sort((a, b) => a.depth - b.depth);
-  for (const { from, to, start, end, width } of segments) {
-    const ramp = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-    ramp.addColorStop(0, hex(start));
-    ramp.addColorStop(1, hex(end));
+  for (const { from, to, start, end, width, opacity } of segments) {
+    const ramp = axisRamp(ctx, from, to, start, end, opacity);
     strokePath(ctx, [from, to], ramp, width);
   }
 }
 
 // Repaint only portions of axes that pass in front of the projected curve.
-export function drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis = null) {
+export function drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis = null, hueOpacity = 1) {
   if (curve.length < 2) return;
   const curveRadius = (9 - 5 * amount) / 2 + 2;
   const radiusSquared = curveRadius ** 2;
@@ -709,9 +716,8 @@ export function drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis = 
       if (!nearby.length) continue;
       const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
       const steps = Math.max(1, Math.ceil(length / 2));
-      const ramp = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-      ramp.addColorStop(0, hex(axis.points[i - 1].color));
-      ramp.addColorStop(1, hex(axis.points[i].color));
+      const ramp = axisRamp(ctx, from, to, axis.points[i - 1].color, axis.points[i].color,
+        axis === hueAxis ? hueOpacity : 1);
       for (let j = 0; j < steps; j++) {
         const t = (j + 0.5) / steps;
         const x = lerp(from[0], to[0], t), y = lerp(from[1], to[1], t);
@@ -991,7 +997,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
   const axisOpacity = (view?.axisOpacity ?? 1) * (miniature ? 1 : 1 - (scene.axisFadeStrength ?? 0.6) * (scene.axisEmphasis ?? 0));
   ctx.save();
   ctx.globalAlpha *= axisOpacity;
-  drawAxes(ctx, axes, project, miniature, amount, hueAxis);
+  drawAxes(ctx, axes, project, miniature, amount, hueAxis, scene.hueOpacity);
   ctx.restore();
   const projectSample =
     space === scene.drawingSpace
@@ -1071,7 +1077,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
   }
   ctx.save();
   ctx.globalAlpha *= axisOpacity;
-  drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis);
+  drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis, scene.hueOpacity);
   ctx.restore();
   for (let i = 0; i < scene.samples.length; i++) {
     const [x, y] = samples[i];

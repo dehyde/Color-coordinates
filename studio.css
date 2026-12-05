@@ -1590,7 +1590,7 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   align-items: center;
   gap: 5px;
   padding-inline: 10px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: rgb(255 255 255 / 11%);
   color: #f1eeea;
   font-size: 13px;
@@ -1789,7 +1789,9 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   html:not([data-guided]) .brand { font-size: clamp(14px, 4.6vw, 18px); gap: 8px; letter-spacing: -.7px; white-space: nowrap; }
   html:not([data-guided]) .mark { width: 28px; height: 28px; }
   html:not([data-guided]) .palette-actions { margin-left: auto; }
-  html:not([data-guided]) .palette-actions summary { min-height: 40px; display: flex; align-items: center; }
+  .palette-actions .share-toggle { min-width: 44px; justify-content: center; }
+  .palette-actions .share-toggle span { display: none; }
+  html:not([data-guided]) .palette-actions .share-toggle { min-height: 44px; }
   html:is(:not([data-guided]), [data-story-exit]) .stage-foot { top: 75px; font-size: 10px; gap: 18px; }
   html:is(:not([data-guided]), [data-story-exit]) .linked { top: 101px; }
   html:not([data-guided]) #notifications { top: 161px; }
