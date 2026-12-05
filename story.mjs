@@ -841,20 +841,48 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
   window.addEventListener('keyup', event => {
     if (event.key === 'Shift') updateSlice(false);
   }, options);
-  function scrollFromOverlay(event) {
-    if (event.ctrlKey) return;
-    event.preventDefault();
+  let wheelRemainder = 0;
+  let lastWheelTop;
+  function wheelPixels(event) {
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroll.clientHeight : 1;
-    if (!dragging) scroll.scrollTop += event.deltaY * unit;
+    return event.deltaY * unit;
   }
-  // Fixed captions sit outside the browser's native scroll chain. Keep wheel
-  // forwarding on the frames so the rest of the story still scrolls natively.
-  function scrollFromCaption(event) {
-    if (scroll.hasAttribute('data-caption-layout')) scrollFromOverlay(event);
+
+  function innerScrollerCanMove(target, delta) {
+    for (let node = target; node instanceof Element && node !== scroll; node = node.parentElement) {
+      const max = node.scrollHeight - node.clientHeight;
+      if (max <= 0 || !/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)) continue;
+      if (delta < 0 ? node.scrollTop > 0 : node.scrollTop < max - .5) return true;
+    }
+    return false;
   }
-  for (const chapter of chapters) {
-    chapter.firstElementChild.addEventListener('wheel', scrollFromCaption, { ...options, passive: false });
-  }
+
+  // Keep native wheel handling in the scroller. Fixed captions and overlays
+  // outside the scroll chain need forwarding even as the hit target changes.
+  document.addEventListener('wheel', event => {
+    if (snaps() || panel.hidden || panel.inert || event.ctrlKey || event.shiftKey ||
+        !event.cancelable || event.defaultPrevented || document.querySelector('dialog[open]') ||
+        (dragging && interaction.hasPointerCapture(dragging.pointer))) return;
+    const target = event.target;
+    if (target instanceof Element && scroll.contains(target) &&
+        !target.closest('#essay-scroll[data-caption-layout] .essay-frame')) return;
+    const delta = wheelPixels(event);
+    if (!delta || innerScrollerCanMove(target, delta)) return;
+
+    const top = scroll.scrollTop;
+    const max = scroll.scrollHeight - scroll.clientHeight;
+    if (top !== lastWheelTop || (delta < 0 ? top <= 0 : top >= max)) wheelRemainder = 0;
+    if (delta < 0 ? top <= 0 : top >= max) return;
+
+    event.preventDefault();
+    // scrollTop writes round to whole pixels. Carry small trackpad deltas
+    // across events, even when the caption under the pointer changes.
+    const distance = delta + wheelRemainder;
+    const pixels = Math.trunc(distance);
+    if (pixels) scroll.scrollTop = clamp(top + pixels, 0, max);
+    lastWheelTop = scroll.scrollTop;
+    wheelRemainder = distance - pixels;
+  }, { ...options, capture: true, passive: false });
 
   // Only an active plot drag needs to intercept wheel input.
   function holdScroll(event) {
@@ -866,7 +894,11 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
   interaction.addEventListener('lostpointercapture', () => {
     interaction.removeEventListener('wheel', holdScroll);
   }, options);
-  skip.addEventListener('wheel', scrollFromOverlay, { ...options, passive: false });
+  skip.addEventListener('wheel', event => {
+    if (!snaps() || event.ctrlKey) return;
+    event.preventDefault();
+    if (!dragging) scroll.scrollTop += wheelPixels(event);
+  }, { ...options, passive: false });
 
   function cursorTarget(demo) {
     const handle = drawing.handles.find(item => item.i === demo.index);
