@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs?v=export-grid';
+import { createPaletteImage, renderPaletteImage } from './palette-image.mjs?v=inline-share-title';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
@@ -48,12 +48,18 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   const copyFormats = bar.querySelector('.palette-copy-formats').cloneNode(true);
   copyFormats.classList.add('export-menu');
   paletteCopy.append(copyFormats);
-  const menus = [...bar.querySelectorAll('details'), paletteCopy];
+  const shareMenu = bar.querySelector('details');
+  const more = shareMenu.querySelector('.share-more');
+  const menus = [shareMenu, paletteCopy];
+  shareMenu.addEventListener('toggle', () => {
+    if (!shareMenu.open) more.open = false;
+  });
   const preview = bindImagePreview(document.querySelector('#palette-image-preview'), getColors, getImageScene, notify);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
       menu.open = false;
+      if (menu === shareMenu) more.open = false;
       if (restoreFocus) menu.querySelector('summary').focus();
     }
   }
@@ -153,6 +159,7 @@ function bindImagePreview(dialog, getColors, getImageScene, notify) {
     readyFile = null;
     share.disabled = true;
     image.removeAttribute('src');
+    input.hidden = true;
     if (imageUrl) URL.revokeObjectURL(imageUrl);
     imageUrl = null;
   }
@@ -167,7 +174,7 @@ function bindImagePreview(dialog, getColors, getImageScene, notify) {
     const name = currentName();
     let url;
     try {
-      const file = createPaletteImage(colors, scene, name);
+      const { file, title } = renderPaletteImage(colors, scene, name);
       url = URL.createObjectURL(file);
       const previousUrl = imageUrl;
       imageUrl = url;
@@ -176,6 +183,12 @@ function bindImagePreview(dialog, getColors, getImageScene, notify) {
       if (previousUrl) URL.revokeObjectURL(previousUrl);
       await image.decode();
       if (!dialog.open || imageUrl !== url || currentName() !== name) return;
+      input.style.setProperty('--title-left', title.x / image.naturalWidth * 100 + '%');
+      input.style.setProperty('--title-top', title.y / image.naturalHeight * 100 + '%');
+      input.style.setProperty('--title-width', title.width / image.naturalWidth * 100 + '%');
+      input.style.setProperty('--title-height', title.height / image.naturalHeight * 100 + '%');
+      input.style.setProperty('--title-font-size', title.fontSize / image.naturalWidth * 100 + 'cqw');
+      input.hidden = false;
       readyFile = file;
       share.disabled = false;
     } catch {
@@ -183,6 +196,13 @@ function bindImagePreview(dialog, getColors, getImageScene, notify) {
     }
   }
 
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      input.blur();
+      share.focus();
+    }
+  });
   input.addEventListener('input', () => {
     readyFile = null;
     share.disabled = true;

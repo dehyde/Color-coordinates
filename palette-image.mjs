@@ -197,7 +197,7 @@ function measureTextBlock(ctx, text, family, weight, fullSize, minSize) {
     height = baseline + actualBoundingBoxDescent + (i < lines.length - 1 ? 8 : 0);
     return { line, baseline };
   });
-  return { font: font(size), positioned, height, maxWidth };
+  return { font: font(size), positioned, height, maxWidth, size };
 }
 
 function drawNameBlock(ctx, name, label) {
@@ -214,12 +214,16 @@ function drawNameBlock(ctx, name, label) {
       ctx.fillText(line, margin, top + baseline, block.maxWidth);
     }
   }
-  return titleTop + title.height;
+  return { x: margin, y: titleTop, width: title.maxWidth, height: title.height, fontSize: title.size };
 }
 
 export const defaultShareLabel = 'My new color combo';
 
 export function createPaletteImage(colors, scene, name) {
+  return renderPaletteImage(colors, scene, name).file;
+}
+
+export function renderPaletteImage(colors, scene, name) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -233,9 +237,9 @@ export function createPaletteImage(colors, scene, name) {
   ctx.clip();
   paintBackground(ctx);
 
-  const nameBottom = drawNameBlock(ctx, name, defaultShareLabel);
+  const title = drawNameBlock(ctx, name, defaultShareLabel);
   const swatches = shareSwatchLayout(colors.length);
-  drawHero(ctx, scene, nameBottom + 36, swatches.slots[0].y - 38);
+  drawHero(ctx, scene, title.y + title.height + 36, swatches.slots[0].y - 38);
   drawSwatches(ctx, colors, swatches);
 
   ctx.textAlign = 'right';
@@ -248,5 +252,5 @@ export function createPaletteImage(colors, scene, name) {
   // Encode synchronously so share and clipboard calls retain the click's
   // user activation, including on browsers with stricter clipboard gestures.
   const parts = rgbPngParts(ctx.getImageData(0, 0, width, height));
-  return new File(parts, 'color-coordinates-palette.png', { type: 'image/png' });
+  return { file: new File(parts, 'color-coordinates-palette.png', { type: 'image/png' }), title };
 }

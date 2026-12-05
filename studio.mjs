@@ -1,7 +1,7 @@
 import { startShareGlow } from './share-glow.mjs?v=image-preview';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=export-grid';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-menu-more';
 import {
   clamp,
   editableColor,
