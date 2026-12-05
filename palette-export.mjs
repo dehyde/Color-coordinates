@@ -1,4 +1,4 @@
-import { createPaletteImage, defaultShareLabel } from './palette-image.mjs?v=inline-share-title';
+import { createPaletteImage } from './palette-image.mjs?v=inline-share-title';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
@@ -137,16 +137,19 @@ async function shareImage(file, notify) {
 
 function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
   const input = dialog.querySelector('input');
+  const edit = dialog.querySelector('.palette-image-name-edit');
+  const name = dialog.querySelector('#palette-image-current-name');
   const swatches = dialog.querySelector('.palette-image-name-swatches');
   const status = dialog.querySelector('[role="status"]');
   const share = dialog.querySelector('button[type="submit"]');
   const viewport = window.visualViewport;
-  let lastPalette, savedName, submission;
+  let lastPalette, suggestedName, savedName, submission;
 
   function syncName(colors) {
     const palette = colors.join(',');
     if (lastPalette === palette) return;
     lastPalette = palette;
+    suggestedName = generatePaletteName(colors);
     savedName = undefined;
   }
 
@@ -155,6 +158,32 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
     dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
     dialog.style.setProperty('--visible-height', viewport.height + 'px');
   }
+
+  function showName(value) {
+    name.textContent = value;
+    edit.title = value;
+    input.hidden = true;
+    edit.hidden = false;
+  }
+
+  function commitName() {
+    if (!input.hidden) showName(input.value.trim() || suggestedName);
+  }
+
+  edit.addEventListener('click', () => {
+    input.value = name.textContent;
+    input.hidden = false;
+    edit.hidden = true;
+    input.focus();
+    input.select();
+  });
+  input.addEventListener('blur', commitName);
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    commitName();
+    edit.focus();
+  });
 
   viewport?.addEventListener('resize', fitViewport);
   viewport?.addEventListener('scroll', fitViewport);
@@ -168,7 +197,8 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
     try {
       const colors = getColors();
       syncName(colors);
-      savedName = input.value.trim() || defaultShareLabel;
+      commitName();
+      savedName = name.textContent;
       const file = createPaletteImage(colors, getImageScene(), savedName);
       if (await shareImage(file, notify) && dialog.open && submission === request) dialog.close();
     } catch {
@@ -182,7 +212,7 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
     open() {
       const colors = getColors();
       syncName(colors);
-      input.value = savedName ?? defaultShareLabel;
+      showName(savedName ?? suggestedName);
       swatches.replaceChildren(...colors.map(color => {
         const swatch = document.createElement('span');
         swatch.style.backgroundColor = color;
@@ -193,14 +223,13 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
       share.disabled = false;
       status.textContent = '';
       dialog.showModal();
-      input.select();
       fitViewport();
     },
     download() {
       const colors = getColors();
       syncName(colors);
       try {
-        downloadImage(createPaletteImage(colors, getImageScene(), savedName ?? generatePaletteName(colors)), notify);
+        downloadImage(createPaletteImage(colors, getImageScene(), savedName ?? suggestedName), notify);
       } catch {
         notify('Could not download the palette image. Please try again.');
       }

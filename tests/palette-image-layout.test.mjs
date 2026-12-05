@@ -51,7 +51,7 @@ test('the image label is fixed and only the palette name is editable in the dial
   assert.equal(defaultShareLabel, 'My new color combo');
   assert.ok(!markup.includes('id="palette-image-label"'));
   assert.deepEqual(dialog?.match(/<input[^>]*>/g), [
-    '<input id="palette-image-name" aria-label="Palette name" type="text" maxlength="48" autocomplete="off" enterkeyhint="go" autofocus>',
+    '<input id="palette-image-name" aria-label="Palette name" type="text" maxlength="48" autocomplete="off" enterkeyhint="done" hidden>',
   ]);
 });
 

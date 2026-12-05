@@ -1678,7 +1678,8 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   cursor: pointer;
 }
 .palette-image-name-close:hover { background: #ffffff16; }
-#palette-image-name {
+#palette-image-name,
+.palette-image-name-edit {
   width: 100%;
   min-height: 52px;
   padding: 10px 12px;
@@ -1688,6 +1689,21 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   color: inherit;
   font: 600 18px/1.3 var(--body-font);
 }
+.palette-image-name-edit:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.palette-image-name-edit:hover { border-color: #ffffff70; }
+#palette-image-current-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-image-name-edit svg { flex: none; }
 .palette-image-name-swatches {
   display: flex;
   height: 20px;

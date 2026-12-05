@@ -5,6 +5,7 @@
 <pre id="results">Running…</pre>
 <iframe title="Playground" width="1000" height="760"></iframe>
 <script type="module">
+  import { generatePaletteName } from '../palette-name.mjs';
   import { readSharedPalette } from '../palette-export.mjs';
 
   const frame = document.querySelector('iframe');
@@ -74,6 +75,8 @@
       check(!disclosure.open, 'An outside pointer should close the panel');
       const dialog = doc.querySelector('#palette-image-name-dialog');
       const name = dialog.querySelector('input');
+      const edit = dialog.querySelector('.palette-image-name-edit');
+      const displayedName = dialog.querySelector('#palette-image-current-name');
       const confirm = dialog.querySelector('button[type="submit"]');
       function openNameDialog() {
         trigger.focus();
@@ -85,8 +88,8 @@
       shared = null;
       openNameDialog();
       check(!shared && !dialog.querySelector('img'), 'Only render and share on confirmation');
-      check(doc.activeElement === name && name.value === 'My new color combo' &&
-        name.selectionStart === 0 && name.selectionEnd === name.value.length, 'Select the default name on open');
+      check(name.hidden && doc.activeElement !== name && displayedName.textContent === generatePaletteName(colors),
+        'Open in read mode with a name generated from the palette');
       check(dialog.querySelectorAll('.palette-image-name-swatches span').length === colors.length, 'Show each palette color');
       dialog.querySelector('.palette-image-name-close').click();
       check(!dialog.open && doc.activeElement === trigger, 'Closing should return focus without sharing');
@@ -98,7 +101,12 @@
         if (this.canvas.width === 1080 && this.canvas.height === 1920) titles.push(text);
         return fillText.call(this, text, ...args);
       };
+      edit.click();
+      check(!name.hidden && doc.activeElement === name && name.selectionStart === 0 &&
+        name.selectionEnd === name.value.length, 'Focus and select the title when editing starts');
       name.value = 'Evening spectrum';
+      confirm.focus();
+      check(name.hidden && displayedName.textContent === name.value, 'Commit the title on blur');
       confirm.click();
       check(Object.keys(shared).join() === 'files', 'Send only the image file');
       check(titles.includes(name.value), 'Render the entered title into the PNG');
