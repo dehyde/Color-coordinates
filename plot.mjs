@@ -43,7 +43,9 @@ function colorPoint(ctx, x, y, radius, rgb) {
   disc(ctx, x, y, Math.max(0, radius - 3.2), hex(rgb));
 }
 
-const contourOpacity = 0.06;
+export const contourOpacity = 0.06;
+export const axisFocusStrength = space => space === spaces.rgb ? 0.6 : 0.85;
+export const channelDragGridEmphasis = -1;
 const contourColor = '#ffffff';
 const layerGeometry = new WeakMap();
 const layerImages = new WeakMap();
@@ -191,7 +193,7 @@ function meshFootprint(triangles, project) {
   return path;
 }
 
-export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity) {
+export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity, shadowContext = ctx, outlineWidth = 1) {
   const expansion = (64 * zoom) / 0.85;
   const blur = (96 * zoom) / 0.85;
   const padding = expansion + blur * 2;
@@ -259,15 +261,15 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
     soft.shadowOffsetX = -offset * shadowScale;
     soft.drawImage(mask, (offset - padding) * shadowScale, -padding * shadowScale);
     soft.restore();
-    ctx.drawImage(shadow, 0, 0, sw / shadowScale, sh / shadowScale);
+    shadowContext.drawImage(shadow, 0, 0, sw / shadowScale, sh / shadowScale);
 
     // Dither the shadow's alpha at device-pixel resolution before it meets the background.
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = silhouetteDither(ctx);
-    ctx.fillRect(0, 0, Math.ceil(width * dpi), Math.ceil(height * dpi));
-    ctx.restore();
+    shadowContext.save();
+    shadowContext.setTransform(1, 0, 0, 1, 0, 0);
+    shadowContext.globalCompositeOperation = 'destination-out';
+    shadowContext.fillStyle = silhouetteDither(shadowContext);
+    shadowContext.fillRect(0, 0, Math.ceil(width * dpi), Math.ceil(height * dpi));
+    shadowContext.restore();
   }
 
   if (!outline) return path;
@@ -283,7 +285,7 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
   outlineContext.strokeStyle = contourColor;
   outlineContext.lineJoin = 'round';
   const contourOffset = (16 * zoom) / 0.85;
-  outlineContext.lineWidth = (contourOffset + 1) * 2;
+  outlineContext.lineWidth = (contourOffset + outlineWidth) * 2;
   outlineContext.fill(path);
   outlineContext.stroke(path);
   outlineContext.globalCompositeOperation = 'destination-out';
@@ -444,7 +446,7 @@ function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, 
   ctx.restore();
 }
 
-function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, miniature, amount = miniature ? 1 : 0) {
+function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { width, height, dpi }, miniature, amount) {
   const showSilhouette = scene.showSilhouette && amount < 1;
   const { cloudMode } = scene;
   if (!showSilhouette && !scene.showBoundary && cloudMode === 'off') return;
@@ -459,8 +461,8 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
     layerImages.set(canvas, { image: document.createElement('canvas') });
   const cache = layerImages.get(canvas);
   const key = [
-    canvas.clientWidth,
-    canvas.clientHeight,
+    width,
+    height,
     dpi,
     camera.yaw,
     camera.pitch,
@@ -469,10 +471,14 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
     scene.displayScale ?? 1,
     scene.silhouetteZoom,
     scene.contourOpacity,
+    scene.contourWidth,
     cloudMode,
     scene.showBoundary,
     scene.boundaryWidth,
     scene.showContour,
+    scene.silhouetteShadow,
+    Boolean(scene.silhouetteBackdrop),
+    scene.clipCloud,
     showSilhouette,
     miniature,
     amount,
@@ -499,20 +505,19 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
   const movingLab = space === spaces.lab && (cache.refinement || scene.liveTransition);
   const silhouetteDpi = dpi > 1 && movingLab ? .75 : dpi;
   const refine = showSilhouette && cache.silhouetteDpi !== silhouetteDpi;
+  const backdropChanged = showSilhouette && cache.backdrop !== scene.silhouetteBackdrop;
   if (viewChanged || !section) cache.membership = null;
   if (section) cache.membership ??= new Map();
   if (viewChanged || depthChanged) {
     cache.dragContours = null;
     cache.dragOutline = null;
   }
-  if (refine || cache.gridAnimating || fill !== cache.fill || viewChanged || depthChanged || cutDepth !== cache.cutDepth || rimEmphasis !== cache.rimEmphasis || gridEmphasis !== cache.gridEmphasis) {
+  if (refine || backdropChanged || cache.gridAnimating || fill !== cache.fill || viewChanged || depthChanged || cutDepth !== cache.cutDepth || rimEmphasis !== cache.rimEmphasis || gridEmphasis !== cache.gridEmphasis) {
     cache.gridAnimating = false;
     const image = cache.image;
     if (image.width !== canvas.width) image.width = canvas.width;
     if (image.height !== canvas.height) image.height = canvas.height;
     const layer = image.getContext('2d');
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
     layer.setTransform(dpi, 0, 0, dpi, 0, 0);
     layer.clearRect(0, 0, width, height);
     const channels = scene.presentation?.cubeConstruction?.channels;
@@ -521,7 +526,8 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
       ? mesh.map(face => face.map(point => growRgbPoint(point, channels)))
       : mesh;
     if (showSilhouette) {
-      if (refine || silhouetteChanged || !cache.silhouette) {
+      if (refine || silhouetteChanged || backdropChanged || !cache.silhouette) {
+        cache.backdrop = scene.silhouetteBackdrop;
         cache.silhouette ??= document.createElement('canvas');
         cache.mask ??= document.createElement('canvas');
         if (scene.showContour !== false) cache.outline ??= document.createElement('canvas');
@@ -532,6 +538,13 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
         const silhouette = cache.silhouette.getContext('2d');
         silhouette.setTransform(silhouetteDpi, 0, 0, silhouetteDpi, 0, 0);
         silhouette.clearRect(0, 0, width, height);
+        let shadowContext = silhouette;
+        if (cache.backdrop) {
+          cache.backdrop.width = sw;
+          cache.backdrop.height = sh;
+          shadowContext = cache.backdrop.getContext('2d');
+          shadowContext.setTransform(silhouetteDpi, 0, 0, silhouetteDpi, 0, 0);
+        }
         cache.footprint = drawSilhouette(
           silhouette,
           cache.mask,
@@ -545,8 +558,10 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
           1 - amount,
           cutDepth,
           space === spaces.rgb || space === spaces.hsl,
-          !scene.storySilhouette,
+          !scene.storySilhouette && scene.silhouetteShadow !== false,
           scene.contourOpacity ?? contourOpacity,
+          shadowContext,
+          scene.contourWidth,
         );
 
       }
@@ -569,7 +584,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
         gridLayer.clearRect(0, 0, width, height);
       }
       gridLayer.save();
-      if (cutDepth !== null && mainGrid && fill === 1) gridLayer.clip(cache.footprint);
+      if (showSilhouette && (scene.clipCloud || (cutDepth !== null && mainGrid && fill === 1))) gridLayer.clip(cache.footprint);
       drawCloud(
         gridLayer,
         cloudMode,
@@ -644,11 +659,19 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
       background.restore();
     }
   }
-  ctx.drawImage(cache.image, 0, 0, canvas.clientWidth, canvas.clientHeight);
+  ctx.drawImage(cache.image, 0, 0, width, height);
   return cache.gridAnimating;
 }
 
-export function drawAxes(ctx, axes, project, miniature, amount = miniature ? 1 : 0, hueAxis = null) {
+function axisRamp(ctx, from, to, start, end, opacity) {
+  const ramp = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
+  const alpha = opacity === 1 ? '' : Math.round(opacity * 255).toString(16).padStart(2, '0');
+  ramp.addColorStop(0, hex(start) + alpha);
+  ramp.addColorStop(1, hex(end) + alpha);
+  return ramp;
+}
+
+export function drawAxes(ctx, axes, project, miniature, amount = miniature ? 1 : 0, hueAxis = null, hueOpacity = 1) {
   const segments = [];
   for (const axis of axes) {
     const path = axis.points.map(({ position }) => project(position));
@@ -658,22 +681,21 @@ export function drawAxes(ctx, axes, project, miniature, amount = miniature ? 1 :
         to: path[i],
         start: axis.points[i - 1].color,
         end: axis.points[i].color,
+        opacity: axis === hueAxis ? hueOpacity : 1,
         depth: (path[i - 1][2] + path[i][2]) / 2,
         width: 1.7 - 0.5 * amount - (axis === hueAxis ? 0.45 * amount : 0),
       });
     }
   }
   segments.sort((a, b) => a.depth - b.depth);
-  for (const { from, to, start, end, width } of segments) {
-    const ramp = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-    ramp.addColorStop(0, hex(start));
-    ramp.addColorStop(1, hex(end));
+  for (const { from, to, start, end, width, opacity } of segments) {
+    const ramp = axisRamp(ctx, from, to, start, end, opacity);
     strokePath(ctx, [from, to], ramp, width);
   }
 }
 
 // Repaint only portions of axes that pass in front of the projected curve.
-export function drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis = null) {
+export function drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis = null, hueOpacity = 1) {
   if (curve.length < 2) return;
   const curveRadius = (9 - 5 * amount) / 2 + 2;
   const radiusSquared = curveRadius ** 2;
@@ -694,9 +716,8 @@ export function drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis = 
       if (!nearby.length) continue;
       const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
       const steps = Math.max(1, Math.ceil(length / 2));
-      const ramp = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-      ramp.addColorStop(0, hex(axis.points[i - 1].color));
-      ramp.addColorStop(1, hex(axis.points[i].color));
+      const ramp = axisRamp(ctx, from, to, axis.points[i - 1].color, axis.points[i].color,
+        axis === hueAxis ? hueOpacity : 1);
       for (let j = 0; j < steps; j++) {
         const t = (j + 0.5) / steps;
         const x = lerp(from[0], to[0], t), y = lerp(from[1], to[1], t);
@@ -917,14 +938,14 @@ function drawRgbConstruction(ctx, project, axes, { channels, opacity }) {
   }]);
 }
 
-export function drawPlot(canvas, space, camera, scene, miniature = false, transitionAmount = null) {
+export function drawPlot(canvas, space, camera, scene, miniature = false, transitionAmount = null, viewport = null) {
   const amount = transitionAmount ?? (miniature ? 1 : 0);
   if (scene.storySilhouette) scene.storySilhouette.getContext('2d').clearRect(0, 0, scene.storySilhouette.width, scene.storySilhouette.height);
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight;
+  const w = viewport?.width ?? canvas.clientWidth,
+    h = viewport?.height ?? canvas.clientHeight;
   if (!w || !h) return null;
   const displayDpi = window.devicePixelRatio || 1;
-  const dpi = scene.nativeResolution ? displayDpi : Math.min(displayDpi, 2);
+  const dpi = viewport?.dpi ?? (scene.nativeResolution ? displayDpi : Math.min(displayDpi, 2));
   const bw = Math.round(w * dpi),
     bh = Math.round(h * dpi);
   if (canvas.width !== bw || canvas.height !== bh) {
@@ -958,7 +979,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     flatSurface: volume === 0,
     project: ([x, y, z]) => project([x, y * volume, z]),
   };
-  const gridAnimating = ctx.globalAlpha > 0 && drawReferenceLayers(canvas, ctx, space, camera, build ? { ...scene, showContour: false, showBoundary: false } : scene, referenceTransform, dpi, miniature, amount);
+  const gridAnimating = ctx.globalAlpha > 0 && drawReferenceLayers(canvas, ctx, space, camera, build ? { ...scene, showContour: false, showBoundary: false } : scene, referenceTransform, { width: w, height: h, dpi }, miniature, amount);
   ctx.restore();
   const selected = scene.selected === null ? null : scene.controls[scene.selected];
   const allAxes = axesFor(
@@ -976,7 +997,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
   const axisOpacity = (view?.axisOpacity ?? 1) * (miniature ? 1 : 1 - (scene.axisFadeStrength ?? 0.6) * (scene.axisEmphasis ?? 0));
   ctx.save();
   ctx.globalAlpha *= axisOpacity;
-  drawAxes(ctx, axes, project, miniature, amount, hueAxis);
+  drawAxes(ctx, axes, project, miniature, amount, hueAxis, scene.hueOpacity);
   ctx.restore();
   const projectSample =
     space === scene.drawingSpace
@@ -1056,7 +1077,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
   }
   ctx.save();
   ctx.globalAlpha *= axisOpacity;
-  drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis);
+  drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis, scene.hueOpacity);
   ctx.restore();
   for (let i = 0; i < scene.samples.length; i++) {
     const [x, y] = samples[i];

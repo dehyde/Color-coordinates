@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sample palette export</title>
+<link rel="stylesheet" href="../studio.css">
+<body>
+  <a id="download" download="sample-share.png" hidden>Download sample-share.png</a>
+  <p><img id="preview" alt="Sample portrait export with a five-color palette" width="270" height="480"></p>
+  <script type="module">
+    import { homeCamera } from '../camera.mjs?v=curve-routes';
+    import { fromHex, hex, palettePositions, samplePaletteCurve, spaces } from '../model.mjs?v=no-hue-badge';
+    import { createPaletteImage } from '../palette-image.mjs?v=export-grid';
+    import { generatePaletteName } from '../palette-name.mjs';
+
+    await Promise.all([
+      document.fonts.load('600 30px "Nunito Sans"'),
+      document.fonts.load('400 98px "Averia Serif Libre"'),
+    ]);
+    const controls = ['#EE607D', '#FFF08D', '#843DDA', '#58CBEA'].map(fromHex);
+    const params = new URLSearchParams(location.search);
+    const key = params.get('space');
+    const space = Object.hasOwn(spaces, key) ? spaces[key] : spaces.rgb;
+    const path = samplePaletteCurve(controls, space, 161);
+    const requested = Number(params.get('colors'));
+    const count = Number.isInteger(requested) && requested >= 2 && requested <= 12 ? requested : 5;
+    const samples = samplePaletteCurve(controls, space, count, palettePositions(count, 0));
+    const colors = samples.map(sample => hex(sample.rgb));
+    const name = generatePaletteName(colors);
+    const file = createPaletteImage(colors, {
+      space, drawingSpace: space, controls, freeHandles: [], path, samples, camera: { ...homeCamera(), ...space.camera },
+    }, name);
+    document.querySelector('#preview').alt = name + ' portrait palette export';
+    const url = URL.createObjectURL(file);
+    document.querySelector('#preview').src = url;
+    const download = document.querySelector('#download');
+    const suffix = Object.hasOwn(spaces, key) ? '-' + key + '-' + count : count === 5 ? '' : '-' + count;
+    const filename = 'sample-share' + suffix + '.png';
+    download.href = url;
+    download.download = filename;
+    download.textContent = 'Download ' + filename;
+    download.hidden = false;
+  </script>
+</body>
+</html>

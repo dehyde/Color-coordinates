@@ -1,6 +1,7 @@
+import { startShareGlow } from './share-glow.mjs?v=image-preview';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=chapters';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=export-grid';
 import {
   clamp,
   editableColor,
@@ -17,7 +18,7 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=touch-rails';
+import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=save-share';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
 import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=touch-rails';
@@ -124,7 +125,7 @@ let gridTarget = 0;
 let gridStarted = 0;
 let visibleDragSlice = null;
 let axisEmphasis = 0;
-let axisFadeStrength = 0.6;
+let axisFadeStrength = axisFocusStrength(spaces.rgb);
 let axisStart = 0;
 let axisTarget = 0;
 let axisStarted = 0;
@@ -252,7 +253,7 @@ function animateDragSlice(slice, timestamp, reducedMotion) {
 function paint(timestamp = performance.now()) {
   frame = 0;
   const pointDrag = presentation ? presentation.pointDrag : gesture;
-  const target = pointDrag?.axis ? -1 : pointDrag?.hit && !pointDrag.slice ? 1 : 0;
+  const target = pointDrag?.axis ? channelDragGridEmphasis : pointDrag?.hit && !pointDrag.slice ? 1 : 0;
   if (target !== gridTarget) {
     gridStart = gridEmphasis;
     gridTarget = target;
@@ -264,7 +265,7 @@ function paint(timestamp = performance.now()) {
   const sweepingSlice = animateDragSlice(pointDrag?.slice ?? null, timestamp, duration === 0);
   const axisWanted = pointDrag?.hit ? 1 : 0;
   if (axisWanted !== axisTarget) {
-    if (axisWanted) axisFadeStrength = state.key === 'rgb' ? 0.6 : 0.85;
+    if (axisWanted) axisFadeStrength = axisFocusStrength(spaces[state.key]);
     axisStart = axisEmphasis;
     axisTarget = axisWanted;
     axisStarted = timestamp;
@@ -305,11 +306,8 @@ function paint(timestamp = performance.now()) {
     path: curveSamples,
     samples: paletteSamples,
   };
-  const playgroundScale = mobileSpaceScale(state.key);
-  const viewCamera = { ...camera, zoom: camera.zoom * spaceZoom[state.key] * mobileMagnification * (presentation ? 1 : playgroundScale) };
+  const viewCamera = currentViewCamera();
   if (presentation) {
-    Object.assign(viewCamera, presentation.camera);
-    viewCamera.zoom *= lerp(presentation.zoomFactor, playgroundScale, presentation.unlock);
     scene.presentation = presentation;
     if (mobileLayout.matches) scene.storySilhouette = byId('story-silhouette');
     scene.controls = [presentation.marker, ...state.controls.slice(1)];
@@ -748,8 +746,27 @@ for (const [key, space] of Object.entries(spaces)) {
     changeDrawingSpace(key);
   };
 }
+function currentViewCamera() {
+  const playgroundScale = mobileSpaceScale(state.key);
+  const zoom = camera.zoom * spaceZoom[state.key] * mobileMagnification;
+  const view = { ...camera, zoom: zoom * (presentation ? 1 : playgroundScale) };
+  if (presentation) {
+    Object.assign(view, presentation.camera);
+    view.zoom *= lerp(presentation.zoomFactor, playgroundScale, presentation.unlock);
+  }
+  return view;
+}
 bindPaletteExports(paletteActions, document.querySelector('.palette-copy'), () => paletteSamples.map(sample => hex(sample.rgb)),
-  () => paletteLink(location.href, state), setNotice);
+  () => paletteLink(location.href, state), setNotice, () => ({
+    space: spaces[state.key],
+    drawingSpace: spaces[state.drawIn],
+    controls: state.controls,
+    freeHandles: state.freeHandles,
+    path: curveSamples,
+    samples: paletteSamples,
+    camera: currentViewCamera(),
+  }));
+startShareGlow(paletteActions.querySelector('.share-toggle'), () => [hex(state.controls[0]), hex(state.controls.at(-1))]);
 
 for (const [id, change] of [['color-decrease', -1], ['color-increase', 1]]) {
   byId(id).onclick = () => {
@@ -1035,6 +1052,7 @@ document.addEventListener('keyup', (event) => {
   if (event.key === 'Shift') updateDragSlice(event.shiftKey);
 });
 document.addEventListener('keydown', (event) => {
+  if (event.target instanceof Element && event.target.closest('#palette-image-preview')) return;
   if (event.key === 'Shift') updateDragSlice(true);
   if (event.target instanceof HTMLInputElement && byId('endpoint-editor').contains(event.target)) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {

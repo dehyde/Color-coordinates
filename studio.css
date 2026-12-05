@@ -1585,13 +1585,132 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 }
 :is(.palette-actions, .palette-copy) :is(button, summary, a):hover { color: white; background: #353535; }
 .palette-actions details { position: relative; }
+.palette-actions .share-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 11%);
+  color: #f1eeea;
+  font-size: 13px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.palette-actions .share-toggle:hover { background: rgb(255 255 255 / 16%); color: #f1eeea; }
+.palette-actions details[open] .share-toggle { background: rgb(255 255 255 / 21%); color: #f1eeea; }
+.share-toggle:focus-visible { outline: 2px solid #faf7f4; outline-offset: 4px; }
+.share-toggle svg { flex: none; }
 :is(.palette-actions, .palette-copy) summary { list-style: none; }
 :is(.palette-actions, .palette-copy) summary::-webkit-details-marker { display: none; }
-.copy-action { display: flex; align-items: stretch; background: #323232; border: 1px solid #505050; border-radius: 6px; }
-.copy-action .format-toggle { height: 100%; display: grid; place-items: center; border-left: 1px solid #484848; border-radius: 0 5px 5px 0; }
-.format-toggle::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg); }
 .export-menu { position: absolute; right: 0; top: calc(100% + 6px); padding: 4px; background: #252525; border: 1px solid #505050; border-radius: 6px; box-shadow: 0 5px 16px #0005; }
 .export-menu button { width: 100%; text-align: left; }
+.save-share-menu {
+  width: min(254px, calc(100vw - 32px));
+  max-height: calc(100dvh - 82px);
+  overflow-y: auto;
+}
+.share-primary-actions {
+  padding: 2px;
+  border-radius: 5px;
+  background: #373533;
+}
+.palette-actions .share-primary-actions button {
+  color: #f5f1ed;
+  font-weight: 750;
+}
+.palette-actions .share-primary-actions button:hover { background: #4a4643; }
+.save-share-menu hr {
+  margin: 5px 6px;
+  border: 0;
+  border-top: 1px solid #515151;
+}
+.palette-image-preview {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(416px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #505050;
+  border-radius: 16px;
+  background: #222;
+  color: #f1eeea;
+  color-scheme: dark;
+  box-shadow: 0 16px 58px #0009;
+}
+.palette-image-preview::backdrop { background: #000a; }
+.palette-image-preview-content {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+.palette-image-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.palette-image-preview-header h2 {
+  margin: 0;
+  font: 400 26px/1.15 var(--heading-font);
+}
+.palette-image-preview-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #e5e0db;
+}
+.palette-image-preview-close:hover { background: #3b3b3b; }
+.palette-image-field { font: 600 13px/1.45 var(--body-font); color: #d0cdcb; }
+.palette-image-field input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid #616161;
+  border-radius: 6px;
+  background: #1b1b1b;
+  color: #f8f8f8;
+  font: 16px/1.4 var(--body-font);
+}
+.palette-image-preview-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(clamp(160px, 100dvh - 244px, 500px), 150vw);
+  border-radius: 8px;
+  background: #191919;
+}
+.palette-image-preview-stage img {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.palette-image-preview-stage img:not([src]) { visibility: hidden; }
+.palette-image-preview-status { margin: 0; font-size: 13px; }
+.palette-image-preview-submit {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: #f1eeea;
+  color: #1c1c1c;
+  font: 750 15px/1.4 var(--body-font);
+}
+.palette-image-preview-submit:hover:enabled { background: #fff; }
+.palette-image-preview-submit:disabled { opacity: .56; cursor: default; }
+.palette-image-preview :is(button, input):focus-visible { outline: 2px solid #f1eeea; outline-offset: 3px; }
+@media (max-width: 420px) {
+  .palette-image-preview-content { gap: 10px; padding: 12px 14px 14px; }
+}
 @media (max-width: 620px) {
   html:not([data-guided]) .top { height: auto; min-height: 72px; padding-block: 6px; flex-wrap: wrap; gap: 0 6px; }
   .palette-actions { gap: 2px; }
@@ -1670,8 +1789,9 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   html:not([data-guided]) .brand { font-size: clamp(14px, 4.6vw, 18px); gap: 8px; letter-spacing: -.7px; white-space: nowrap; }
   html:not([data-guided]) .mark { width: 28px; height: 28px; }
   html:not([data-guided]) .palette-actions { margin-left: auto; }
-  html:not([data-guided]) .palette-actions .copy-action { display: none; }
-  html:not([data-guided]) .palette-actions summary { min-height: 40px; display: flex; align-items: center; }
+  .palette-actions .share-toggle { min-width: 44px; justify-content: center; }
+  .palette-actions .share-toggle span { display: none; }
+  html:not([data-guided]) .palette-actions .share-toggle { min-height: 44px; }
   html:is(:not([data-guided]), [data-story-exit]) .stage-foot { top: 75px; font-size: 10px; gap: 18px; }
   html:is(:not([data-guided]), [data-story-exit]) .linked { top: 101px; }
   html:not([data-guided]) #notifications { top: 161px; }
@@ -1743,7 +1863,6 @@ html[data-welcome] .top { z-index: 9; }
 /* In landscape keep the cube on the same side as the last demonstration. */
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 540px) and (max-width: 1024px) {
   html:not([data-guided]) .top { height: 48px; min-height: 48px; padding-block: 0; }
-  html:not([data-guided]) .palette-actions .copy-action { display: none; }
   html:not([data-guided]) #plot { left: 47%; top: 48px; width: 52%; height: calc(100% - 48px); }
   html:is(:not([data-guided]), [data-story-exit]) .linked { left: 24%; top: max(52px, calc(50% - 118px)); }
   html:not([data-guided]) .palette { left: 24%; width: 43%; bottom: max(2px, calc(50% - 145px)); }
