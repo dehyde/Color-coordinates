@@ -1,6 +1,6 @@
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=chapters';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=portrait-share';
 import {
   clamp,
   editableColor,
@@ -9,6 +9,7 @@ import {
   isEditablePosition,
   lerp,
   palettePositions,
+  positionOf,
   presets,
   samplePaletteCurve,
   spaces,
@@ -749,7 +750,13 @@ for (const [key, space] of Object.entries(spaces)) {
   };
 }
 bindPaletteExports(paletteActions, document.querySelector('.palette-copy'), () => paletteSamples.map(sample => hex(sample.rgb)),
-  () => paletteLink(location.href, state), setNotice);
+  () => paletteLink(location.href, state), setNotice, () => ({
+    curve: curveSamples,
+    project: state.key === state.drawIn
+      ? sample => sample.position
+      : sample => positionOf(spaces[state.key], sample.rgb),
+    camera: { ...camera, ...presentation?.camera },
+  }));
 
 for (const [id, change] of [['color-decrease', -1], ['color-increase', 1]]) {
   byId(id).onclick = () => {

@@ -1,3 +1,4 @@
+import { createPaletteImage } from './palette-image.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
 export function paletteText(colors, format) {
@@ -42,31 +43,7 @@ export function readSharedPalette(hash) {
   }
 }
 
-async function paletteImage(colors) {
-  const canvas = document.createElement('canvas');
-  // Equal widths keep every color and its hex label legible, even for twelve swatches.
-  canvas.width = colors.length * 180;
-  canvas.height = 300;
-  const ctx = canvas.getContext('2d');
-  for (const [i, color] of colors.entries()) {
-    const x = i * 180;
-    ctx.fillStyle = color;
-    ctx.fillRect(x, 0, 180, 244);
-    ctx.fillStyle = '#222222';
-    ctx.fillRect(x, 244, 180, 56);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '20px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(color, x + 90, 279);
-  }
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('Could not create the palette image.');
-  return new File([blob], 'color-space-palette.png', { type: 'image/png' });
-}
-
-export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify) {
-  const imageShare = bar.querySelector('[data-export="image"]');
-  imageShare.hidden = !navigator.canShare?.({ files: [new File([], 'palette.png', { type: 'image/png' })] });
+export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify, getImageScene) {
   paletteCopy.append(bar.querySelector('.copy-action .export-menu').cloneNode(true));
   const menus = [...bar.querySelectorAll('details'), paletteCopy];
   function closeMenus(restoreFocus = false) {
@@ -104,18 +81,31 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify)
     const colors = getColors();
     if (action === 'css' || action === 'json') return copy(paletteText(colors, action), action.toUpperCase() + ' palette');
     try {
-      const file = await paletteImage(colors);
-      if (action === 'image' && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Color Coordinates palette' });
-      } else {
-        const url = URL.createObjectURL(file);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = file.name;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-        notify('Palette PNG downloaded.');
+      const file = createPaletteImage(colors, getImageScene());
+      if (action === 'image') {
+        try {
+          if (navigator.canShare?.({ files: [file] })) {
+            await navigator.share({ files: [file], title: 'Color Coordinates palette' });
+            return;
+          }
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
+          notify('Palette image copied.');
+          return;
+        } catch {
+          // Clipboard permissions and image support vary by browser.
+        }
       }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      notify('Palette PNG downloaded.');
     } catch (error) {
       if (error.name !== 'AbortError') notify('Could not share the palette image. Please try again.');
     }

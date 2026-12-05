@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sample palette export</title>
+<link rel="stylesheet" href="../studio.css">
+<body>
+  <a id="download" download="sample-share.png" hidden>Download sample-share.png</a>
+  <p><img id="preview" alt="Sample portrait export with a five-color palette" width="270" height="480"></p>
+  <script type="module">
+    import { homeCamera } from '../camera.mjs?v=curve-routes';
+    import { fromHex, hex, palettePositions, samplePaletteCurve, spaces } from '../model.mjs?v=no-hue-badge';
+    import { createPaletteImage } from '../palette-image.mjs';
+
+    await document.fonts.load('730 36px "Nunito Sans"');
+    const controls = ['#EE607D', '#FFF08D', '#843DDA', '#58CBEA'].map(fromHex);
+    const curve = samplePaletteCurve(controls, spaces.rgb, 161);
+    const colors = samplePaletteCurve(controls, spaces.rgb, 5, palettePositions(5, 0)).map(sample => hex(sample.rgb));
+    const file = createPaletteImage(colors, { curve, project: sample => sample.position, camera: homeCamera() });
+    const url = URL.createObjectURL(file);
+    document.querySelector('#preview').src = url;
+    const download = document.querySelector('#download');
+    download.href = url;
+    download.hidden = false;
+  </script>
+</body>
+</html>
