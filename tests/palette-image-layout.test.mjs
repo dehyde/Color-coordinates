@@ -45,13 +45,13 @@ test('long titles keep their words and fit within a two-line title area', () => 
   assert.ok(unbroken.maxWidth <= 904);
 });
 
-test('the image label is fixed and only the palette name is editable in the preview', async () => {
+test('the image label is fixed and only the palette name is editable in the dialog', async () => {
   const markup = await readFile(new URL('../playground.html', import.meta.url), 'utf8');
-  const preview = markup.match(/<dialog id="palette-image-preview"[\s\S]*?<\/dialog>/)?.[0];
+  const dialog = markup.match(/<dialog id="palette-image-name-dialog"[\s\S]*?<\/dialog>/)?.[0];
   assert.equal(defaultShareLabel, 'My new color combo');
   assert.ok(!markup.includes('id="palette-image-label"'));
-  assert.deepEqual(preview?.match(/<input[^>]*>/g), [
-    '<input id="palette-image-name" aria-label="Palette name" title="Edit palette name" type="text" maxlength="48" autocomplete="off" hidden>',
+  assert.deepEqual(dialog?.match(/<input[^>]*>/g), [
+    '<input id="palette-image-name" aria-label="Palette name" type="text" maxlength="48" autocomplete="off" enterkeyhint="go" autofocus>',
   ]);
 });
 

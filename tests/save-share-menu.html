@@ -72,53 +72,41 @@
       trigger.click();
       doc.querySelector('main').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
       check(!disclosure.open, 'An outside pointer should close the panel');
-      const preview = doc.querySelector('#palette-image-preview');
-      const name = preview.querySelector('input');
-      const image = preview.querySelector('img');
-      const confirm = preview.querySelector('button[type="submit"]');
-      const waitForImage = async () => {
-        const deadline = performance.now() + 5000;
-        while (confirm.disabled && performance.now() < deadline) {
-          await new Promise(requestAnimationFrame);
-        }
-        check(!confirm.disabled, 'The preview should decode before sharing is enabled');
-      };
-      function openPreview() {
+      const dialog = doc.querySelector('#palette-image-name-dialog');
+      const name = dialog.querySelector('input');
+      const confirm = dialog.querySelector('button[type="submit"]');
+      function openNameDialog() {
         trigger.focus();
         trigger.click();
         menu.querySelector('[data-export="image"]').click();
-        check(preview.open && !disclosure.open, 'Share image should open the dedicated preview');
+        check(dialog.open && !disclosure.open, 'Share image should open the naming dialog');
       }
 
       shared = null;
-      openPreview();
-      await waitForImage();
-      check(!shared && image.naturalWidth === 1080 && image.naturalHeight === 1920, 'Preview the PNG without sharing');
-      preview.querySelector('.palette-image-preview-close').click();
-      check(!preview.open && doc.activeElement === trigger, 'Closing should return focus without sharing');
+      openNameDialog();
+      check(!shared && !dialog.querySelector('img'), 'Only render and share on confirmation');
+      check(doc.activeElement === name && name.value === 'My new color combo' &&
+        name.selectionStart === 0 && name.selectionEnd === name.value.length, 'Select the default name on open');
+      check(dialog.querySelectorAll('.palette-image-name-swatches span').length === colors.length, 'Show each palette color');
+      dialog.querySelector('.palette-image-name-close').click();
+      check(!dialog.open && doc.activeElement === trigger, 'Closing should return focus without sharing');
 
-      openPreview();
-      await waitForImage();
-      const originalUrl = image.src;
-      const imageRect = image.getBoundingClientRect();
-      const nameRect = name.getBoundingClientRect();
-      check(nameRect.left > imageRect.left && nameRect.top > imageRect.top &&
-        nameRect.bottom < imageRect.bottom, 'The title editor should sit on the image');
-      check(!preview.querySelector('h2'), 'The image should supply the only visible title');
-      name.focus();
+      openNameDialog();
+      const titles = [];
+      const fillText = win.CanvasRenderingContext2D.prototype.fillText;
+      win.CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (this.canvas.width === 1080 && this.canvas.height === 1920) titles.push(text);
+        return fillText.call(this, text, ...args);
+      };
       name.value = 'Evening spectrum';
-      name.dispatchEvent(new win.Event('input', { bubbles: true }));
-      check(confirm.disabled, 'Disable Share while the name updates');
-      await waitForImage();
-      check(image.src !== originalUrl && image.alt.startsWith(name.value), 'Editing should render a new preview');
-      const previewBytes = await (await fetch(image.src)).arrayBuffer();
       confirm.click();
       check(Object.keys(shared).join() === 'files', 'Send only the image file');
-      const sharedBytes = await shared.files[0].arrayBuffer();
-      const digest = async bytes => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).join();
-      check(await digest(previewBytes) === await digest(sharedBytes), 'Share the exact displayed PNG');
-      check(!preview.open, 'Close the preview after sharing');
-      result.textContent = 'PASS: menu actions, image preview and editing, exact PNG sharing, focus and dismissal.';
+      check(titles.includes(name.value), 'Render the entered title into the PNG');
+      const bitmap = await win.createImageBitmap(shared.files[0]);
+      check(bitmap.width === 1080 && bitmap.height === 1920, 'Keep the portrait export size');
+      bitmap.close();
+      check(!dialog.open, 'Close the dialog after sharing');
+      result.textContent = 'PASS: menu actions, naming dialog, PNG sharing, focus and dismissal.';
     } catch (error) {
       result.textContent = 'FAIL: ' + error.message;
       throw error;

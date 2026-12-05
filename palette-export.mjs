@@ -1,4 +1,4 @@
-import { createPaletteImage, renderPaletteImage } from './palette-image.mjs?v=inline-share-title';
+import { createPaletteImage, defaultShareLabel } from './palette-image.mjs?v=inline-share-title';
 import { generatePaletteName } from './palette-name.mjs';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
@@ -54,7 +54,7 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   shareMenu.addEventListener('toggle', () => {
     if (!shareMenu.open) more.open = false;
   });
-  const preview = bindImagePreview(document.querySelector('#palette-image-preview'), getColors, getImageScene, notify);
+  const imageExport = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
@@ -102,8 +102,8 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     if (action === 'share-link') return shareLink(getLink());
     if (action === 'link') return copy(getLink(), 'Editable link');
     if (action === 'css' || action === 'json') return copy(paletteText(getColors(), action), action.toUpperCase() + ' palette');
-    if (action === 'image') return preview.open();
-    if (action === 'png') return preview.download();
+    if (action === 'image') return imageExport.open();
+    if (action === 'png') return imageExport.download();
   }
 }
 
@@ -135,113 +135,72 @@ async function shareImage(file, notify) {
   return true;
 }
 
-function bindImagePreview(dialog, getColors, getImageScene, notify) {
+function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
   const input = dialog.querySelector('input');
-  const image = dialog.querySelector('img');
+  const swatches = dialog.querySelector('.palette-image-name-swatches');
   const status = dialog.querySelector('[role="status"]');
   const share = dialog.querySelector('button[type="submit"]');
-  let lastPalette, suggestedName, scene, colors, imageUrl, readyFile, renderTimer;
-
-  function currentName() {
-    return input.value.trim() || suggestedName;
-  }
+  const viewport = window.visualViewport;
+  let lastPalette, savedName, submission;
 
   function syncName(colors) {
     const palette = colors.join(',');
     if (lastPalette === palette) return;
     lastPalette = palette;
-    suggestedName = generatePaletteName(colors);
-    input.value = suggestedName;
+    savedName = undefined;
   }
 
-  function clearPreview() {
-    clearTimeout(renderTimer);
-    readyFile = null;
-    share.disabled = true;
-    image.removeAttribute('src');
-    input.hidden = true;
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    imageUrl = null;
+  function fitViewport() {
+    if (!dialog.open || !viewport) return;
+    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    dialog.style.setProperty('--visible-height', viewport.height + 'px');
   }
 
-  function showError(message) {
-    status.textContent = message;
-    status.hidden = false;
-  }
-
-  async function renderPreview() {
-    status.hidden = true;
-    const name = currentName();
-    let url;
-    try {
-      const { file, title } = renderPaletteImage(colors, scene, name);
-      url = URL.createObjectURL(file);
-      const previousUrl = imageUrl;
-      imageUrl = url;
-      image.src = url;
-      image.alt = name + ' palette image preview';
-      if (previousUrl) URL.revokeObjectURL(previousUrl);
-      await image.decode();
-      if (!dialog.open || imageUrl !== url || currentName() !== name) return;
-      input.style.setProperty('--title-left', title.x / image.naturalWidth * 100 + '%');
-      input.style.setProperty('--title-top', title.y / image.naturalHeight * 100 + '%');
-      input.style.setProperty('--title-width', title.width / image.naturalWidth * 100 + '%');
-      input.style.setProperty('--title-height', title.height / image.naturalHeight * 100 + '%');
-      input.style.setProperty('--title-font-size', title.fontSize / image.naturalWidth * 100 + 'cqw');
-      input.hidden = false;
-      readyFile = file;
-      share.disabled = false;
-    } catch {
-      if (dialog.open && (!url || imageUrl === url)) showError('Could not render the palette image. Please try again.');
-    }
-  }
-
-  input.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && !event.isComposing) {
-      event.preventDefault();
-      input.blur();
-      share.focus();
-    }
-  });
-  input.addEventListener('input', () => {
-    readyFile = null;
-    share.disabled = true;
-    clearTimeout(renderTimer);
-    renderTimer = setTimeout(renderPreview, 160);
-  });
-  dialog.querySelector('.palette-image-preview-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => {
-    if (!dialog.open) clearPreview();
-  });
+  viewport?.addEventListener('resize', fitViewport);
+  viewport?.addEventListener('scroll', fitViewport);
+  dialog.querySelector('.palette-image-name-close').addEventListener('click', () => dialog.close());
   dialog.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
-    const file = readyFile;
-    if (!file || share.disabled) return;
+    if (share.disabled) return;
+    const request = submission = {};
     share.disabled = true;
-    status.hidden = true;
+    status.textContent = '';
     try {
-      if (await shareImage(file, notify) && readyFile === file) dialog.close();
+      const colors = getColors();
+      syncName(colors);
+      savedName = input.value.trim() || defaultShareLabel;
+      const file = createPaletteImage(colors, getImageScene(), savedName);
+      if (await shareImage(file, notify) && dialog.open && submission === request) dialog.close();
     } catch {
-      if (readyFile === file) showError('Could not share the palette image. Please try again.');
+      if (submission === request) status.textContent = 'Could not share the palette image. Please try again.';
     } finally {
-      if (dialog.open && readyFile === file) share.disabled = false;
+      if (submission === request) share.disabled = false;
     }
   });
 
   return {
     open() {
-      clearPreview();
-      colors = getColors();
-      scene = getImageScene();
+      const colors = getColors();
       syncName(colors);
+      input.value = savedName ?? defaultShareLabel;
+      swatches.replaceChildren(...colors.map(color => {
+        const swatch = document.createElement('span');
+        swatch.style.backgroundColor = color;
+        return swatch;
+      }));
+      swatches.setAttribute('aria-label', 'Palette colors: ' + colors.join(', '));
+      submission = null;
+      share.disabled = false;
+      status.textContent = '';
       dialog.showModal();
-      renderPreview();
+      input.select();
+      fitViewport();
     },
     download() {
       const colors = getColors();
       syncName(colors);
       try {
-        downloadImage(createPaletteImage(colors, getImageScene(), currentName()), notify);
+        downloadImage(createPaletteImage(colors, getImageScene(), savedName ?? generatePaletteName(colors)), notify);
       } catch {
         notify('Could not download the palette image. Please try again.');
       }

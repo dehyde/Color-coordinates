@@ -1,7 +1,7 @@
 import { startShareGlow } from './share-glow.mjs?v=image-preview';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-menu-more';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-palette-name';
 import {
   clamp,
   editableColor,
@@ -194,6 +194,7 @@ function savePlayground() {
 }
 function checkpoint(before) {
   if (presentation || !before || samePalette(before, readPalette())) return;
+  paletteActions.dataset.paletteEdited = '';
   savePlayground();
   undo.push(before);
   if (undo.length > 80) undo.shift();
@@ -1052,7 +1053,7 @@ document.addEventListener('keyup', (event) => {
   if (event.key === 'Shift') updateDragSlice(event.shiftKey);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.target instanceof Element && event.target.closest('#palette-image-preview')) return;
+  if (event.target instanceof Element && event.target.closest('#palette-image-name-dialog')) return;
   if (event.key === 'Shift') updateDragSlice(true);
   if (event.target instanceof HTMLInputElement && byId('endpoint-editor').contains(event.target)) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
