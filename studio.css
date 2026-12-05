@@ -1804,6 +1804,9 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   box-shadow: 0 8px 28px #0006; color: #c6c6c6;
   font: 13px/1.55 var(--body-font);
 }
+html:not([data-guided]) .top:has(.about-menu + .palette-actions) .about-menu { margin-left: auto; }
+html:not([data-guided]) .about-menu + .palette-actions { margin-left: 0; }
+html:not([data-guided]) .about-menu:has(+ .palette-actions) .about-card { right: -48px; }
 .about-card h2 { margin: 0; color: #f1efed; font: 400 22px/1.2 var(--heading-font); }
 .about-card p { margin: 10px 0 0; }
 .about-credit { margin-top: 16px; padding-top: 12px; border-top: 1px solid #ffffff20; }
