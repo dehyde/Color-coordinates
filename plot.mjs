@@ -473,6 +473,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
     scene.showBoundary,
     scene.boundaryWidth,
     scene.showContour,
+    scene.silhouetteShadow,
     scene.clipCloud,
     showSilhouette,
     miniature,
@@ -544,7 +545,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
           1 - amount,
           cutDepth,
           space === spaces.rgb || space === spaces.hsl,
-          !scene.storySilhouette,
+          !scene.storySilhouette && scene.silhouetteShadow !== false,
           scene.contourOpacity ?? contourOpacity,
         );
 

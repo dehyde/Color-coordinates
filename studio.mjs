@@ -1,6 +1,6 @@
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-file';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=share-safe-area';
 import {
   clamp,
   editableColor,
@@ -17,7 +17,7 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=portrait-volume';
+import { drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=share-safe-area';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
 import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=touch-rails';

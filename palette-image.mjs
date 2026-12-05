@@ -1,6 +1,6 @@
 import { cameraTransform } from './camera.mjs?v=curve-routes';
 import { controlPosition, positionOf } from './model.mjs?v=no-hue-badge';
-import { drawPlot } from './plot.mjs?v=portrait-volume';
+import { drawPlot } from './plot.mjs?v=share-safe-area';
 
 const width = 1080;
 const height = 1920;
@@ -36,9 +36,33 @@ function paintBackground(ctx) {
   ctx.fillRect(0, 0, width, height);
 }
 
+function plotInkBounds(plot) {
+  const { width, height } = plot;
+  const { data } = plot.getContext('2d').getImageData(0, 0, width, height);
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!data[(y * width + x) * 4 + 3]) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+export function fitSharePlot(inkWidth, inkHeight) {
+  const edgeMargin = 49; // Keep a pixel of clearance for resampling.
+  const top = 100, bottom = 1240;
+  const scale = Math.min(1, (width - 2 * edgeMargin) / inkWidth, (bottom - top) / inkHeight);
+  const w = inkWidth * scale, h = inkHeight * scale;
+  return { x: (width - w) / 2, y: (top + bottom - h) / 2, width: w, height: h };
+}
+
 function drawHero(ctx, { space, camera, ...scene }) {
-  // Draw at app-like logical dimensions, with a fixed PNG pixel density.
-  const viewport = { width: 432, height: 472, dpi: 2.5 };
+  // Leave room around the geometry for the axis labels and their outlines.
+  const viewport = { width: 480, height: 520, dpi: 2.5 };
   const plot = document.createElement('canvas');
   const { project } = cameraTransform({ ...camera, zoom: 1 }, 0, 0, 1);
   const points = [
@@ -46,18 +70,18 @@ function drawHero(ctx, { space, camera, ...scene }) {
     ...scene.controls.map((rgb, index) => controlPosition(space, rgb, scene.freeHandles[index])),
     ...scene.path.map(sample => space === scene.drawingSpace ? sample.position : positionOf(space, sample.rgb)),
   ].map(project);
-  // Enlarge the current projection for the portrait, while keeping the
-  // volume and any free handles within the poster's margins.
+  // Leave room for label placement before fitting the rendered ink.
   const plotScale = Math.min(viewport.width / 3.65, viewport.height / 3.35);
   const xExtent = Math.max(1, ...points.map(([x]) => Math.abs(x)));
   const yExtent = Math.max(1, ...points.map(([, y]) => Math.abs(y)));
-  const zoom = Math.min(camera.zoom * 1.2,
-    (viewport.width / 2 - 38) / (plotScale * xExtent),
-    (viewport.height / 2 - 40) / (plotScale * yExtent));
+  const zoom = Math.min(camera.zoom * 1.2 * width / (viewport.dpi * viewport.width),
+    (viewport.width / 2 - 62) / (plotScale * xExtent),
+    (viewport.height / 2 - 64) / (plotScale * yExtent));
   drawPlot(plot, space, { ...camera, zoom }, {
     ...scene,
     cloudMode: 'grid',
     showSilhouette: true,
+    silhouetteShadow: false,
     clipCloud: true,
     contourOpacity: .38,
     displayScale: 1.35,
@@ -65,20 +89,13 @@ function drawHero(ctx, { space, camera, ...scene }) {
     selected: null,
     reducedMotion: true,
   }, false, null, viewport);
-  // Fade only the shadow near the raster edges so it blends into the card.
-  const layer = plot.getContext('2d');
-  layer.save();
-  layer.resetTransform();
-  const edge = layer.createLinearGradient(0, 0, 0, plot.height);
-  edge.addColorStop(0, '#0000');
-  edge.addColorStop(.08, '#000');
-  edge.addColorStop(.92, '#000');
-  edge.addColorStop(1, '#0000');
-  layer.globalCompositeOperation = 'destination-in';
-  layer.fillStyle = edge;
-  layer.fillRect(0, 0, plot.width, plot.height);
-  layer.restore();
-  ctx.drawImage(plot, 0, 100);
+  // Fit the actual outline, strokes, handles and label ink as one image.
+  // The card's own gradient supplies the background shading.
+  const ink = plotInkBounds(plot);
+  if (ink.width <= 0 || ink.height <= 0) return;
+  const fitted = fitSharePlot(ink.width, ink.height);
+  ctx.drawImage(plot, ink.left, ink.top, ink.width, ink.height,
+    fitted.x, fitted.y, fitted.width, fitted.height);
 }
 
 export function shareSwatchLayout(count, nameTop) {

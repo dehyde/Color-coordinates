@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { defaultShareLabel, fitShareTitle, shareSwatchLayout } from '../palette-image.mjs';
+import { defaultShareLabel, fitSharePlot, fitShareTitle, shareSwatchLayout } from '../palette-image.mjs';
 
 test('all supported palettes fit readable rows above single and wrapped name blocks', () => {
   for (const nameTop of [1570, 1690]) {
@@ -52,4 +52,15 @@ test('the share field default and suggestion match the default image label', asy
   assert.equal(defaultShareLabel, 'My new color combo');
   assert.ok(field?.includes(`value="${defaultShareLabel}"`));
   assert.ok(markup.includes(`<option value="${defaultShareLabel}"></option>`));
+});
+
+test('fitting wide and tall plot ink preserves its aspect ratio and clear margins', () => {
+  for (const [width, height] of [[1180, 990], [800, 1400], [650, 600]]) {
+    const fitted = fitSharePlot(width, height);
+    assert.ok(fitted.x >= 48 && fitted.x + fitted.width <= 1032);
+    assert.ok(fitted.y >= 100 && fitted.y + fitted.height <= 1240);
+    assert.ok(Math.abs(fitted.width / fitted.height - width / height) < 1e-10);
+    assert.ok(fitted.width <= width && fitted.height <= height);
+    assert.equal(fitted.x + fitted.width / 2, 540);
+  }
 });
