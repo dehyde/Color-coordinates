@@ -1,10 +1,12 @@
 import { cameraTransform } from './camera.mjs?v=curve-routes';
 import { controlPosition, positionOf } from './model.mjs?v=no-hue-badge';
 import { drawPlot } from './plot.mjs?v=share-safe-area';
+import { rgbPngParts } from './png-rgb.mjs';
 
 const width = 1080;
 const height = 1920;
-const margin = 76;
+const cardInset = 40;
+const margin = cardInset + 48;
 const contentWidth = width - 2 * margin;
 const bottomSafe = height - 120;
 
@@ -52,15 +54,14 @@ function plotInkBounds(plot) {
   return { left, top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-export function fitSharePlot(inkWidth, inkHeight) {
-  const edgeMargin = 49; // Keep a pixel of clearance for resampling.
-  const top = 100, bottom = 1240;
+export function fitSharePlot(inkWidth, inkHeight, top, bottom) {
+  const edgeMargin = margin + 1; // Keep a pixel of clearance for resampling.
   const scale = Math.min(1, (width - 2 * edgeMargin) / inkWidth, (bottom - top) / inkHeight);
   const w = inkWidth * scale, h = inkHeight * scale;
   return { x: (width - w) / 2, y: (top + bottom - h) / 2, width: w, height: h };
 }
 
-function drawHero(ctx, { space, camera, ...scene }) {
+function drawHero(ctx, { space, camera, ...scene }, top, bottom) {
   // Leave room around the geometry for the axis labels and their outlines.
   const viewport = { width: 480, height: 520, dpi: 2.5 };
   const plot = document.createElement('canvas');
@@ -93,23 +94,23 @@ function drawHero(ctx, { space, camera, ...scene }) {
   // The card's own gradient supplies the background shading.
   const ink = plotInkBounds(plot);
   if (ink.width <= 0 || ink.height <= 0) return;
-  const fitted = fitSharePlot(ink.width, ink.height);
+  const fitted = fitSharePlot(ink.width, ink.height, top, bottom);
   ctx.drawImage(plot, ink.left, ink.top, ink.width, ink.height,
     fitted.x, fitted.y, fitted.width, fitted.height);
 }
 
-export function shareSwatchLayout(count, nameTop) {
+export function shareSwatchLayout(count) {
   const gap = 16;
   const rowGap = 19;
   const labelBand = 49;
-  const maxColumns = Math.floor((contentWidth + gap) / (140 + gap));
+  const maxColumns = Math.floor((contentWidth + gap) / (136 + gap));
   const rows = Math.ceil(count / maxColumns);
   const columns = Math.ceil(count / rows);
-  const start = rows === 1 ? 1290 : 1252;
-  const available = nameTop - 30 - start;
+  const start = rows === 1 ? 1320 : 1260;
+  const available = bottomSafe - 104 - start;
   const swatchWidth = (contentWidth - gap * (columns - 1)) / columns;
   const rowHeight = Math.floor((available - rowGap * (rows - 1)) / rows);
-  const swatchHeight = Math.min(rows === 1 ? 185 : 116, rowHeight - labelBand);
+  const swatchHeight = Math.min(rows === 1 ? 185 : 133, rowHeight - labelBand);
   const gridHeight = rows * (swatchHeight + labelBand) + (rows - 1) * rowGap;
   const top = start + Math.floor((available - gridHeight) / 2);
   const slots = Array.from({ length: count }, (_, index) => {
@@ -124,7 +125,7 @@ export function shareSwatchLayout(count, nameTop) {
   return { slots, swatchWidth, swatchHeight, hexSize: 29 };
 }
 
-export function fitShareTitle(name, measure, fullSize = 62, minSize = 36) {
+export function fitShareTitle(name, measure, fullSize, minSize) {
   const maxWidth = contentWidth - 16;
   if (measure(name) <= maxWidth) return { lines: [name], size: fullSize, maxWidth };
 
@@ -149,8 +150,7 @@ export function fitShareTitle(name, measure, fullSize = 62, minSize = 36) {
   return { lines: split.lines, size: Math.max(minSize, size), maxWidth };
 }
 
-function drawSwatches(ctx, colors, nameTop) {
-  const { slots, swatchWidth, swatchHeight, hexSize } = shareSwatchLayout(colors.length, nameTop);
+function drawSwatches(ctx, colors, { slots, swatchWidth, swatchHeight, hexSize }) {
   ctx.font = hexSize + 'px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -188,9 +188,9 @@ function drawNameBlock(ctx, name, label) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const caption = measureTextBlock(ctx, label, '"Nunito Sans", sans-serif', 600, 32, 24);
-  const title = measureTextBlock(ctx, name, '"Averia Serif Libre", Georgia, serif', 400, 62, 36);
-  const titleTop = bottomSafe - 16 - title.height;
-  const labelTop = titleTop - 15 - caption.height;
+  const title = measureTextBlock(ctx, name, '"Averia Serif Libre", Georgia, serif', 400, 98, 40);
+  const labelTop = 106;
+  const titleTop = labelTop + caption.height + 18;
   for (const [block, top, color] of [[caption, labelTop, '#c9c6ca'], [title, titleTop, '#f6f3f4']]) {
     ctx.font = block.font;
     ctx.fillStyle = color;
@@ -198,7 +198,7 @@ function drawNameBlock(ctx, name, label) {
       ctx.fillText(line, margin, top + baseline, block.maxWidth);
     }
   }
-  return labelTop;
+  return titleTop + title.height;
 }
 
 export const defaultShareLabel = 'My new color combo';
@@ -207,20 +207,30 @@ export function createPaletteImage(colors, scene, name, label = defaultShareLabe
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.fillStyle = '#2a2a2c';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(cardInset, cardInset, width - cardInset * 2, height - cardInset * 2, 56);
+  ctx.clip();
   paintBackground(ctx);
-  drawHero(ctx, scene);
+
+  const nameBottom = drawNameBlock(ctx, name, label);
+  const swatches = shareSwatchLayout(colors.length);
+  drawHero(ctx, scene, nameBottom + 36, swatches.slots[0].y - 38);
+  drawSwatches(ctx, colors, swatches);
+
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.font = '600 30px "Nunito Sans", sans-serif';
   ctx.fillStyle = '#c9c6ca';
-  ctx.fillText('color coordinates.XYZ', 76, 84);
-
-  const nameTop = drawNameBlock(ctx, name, label);
-  drawSwatches(ctx, colors, nameTop);
+  ctx.fillText('color coordinates.XYZ', margin, bottomSafe - 60);
+  ctx.restore();
 
   // Encode synchronously so share and clipboard calls retain the click's
   // user activation, including on browsers with stricter clipboard gestures.
-  const data = atob(canvas.toDataURL('image/png').split(',')[1]);
-  const bytes = Uint8Array.from(data, byte => byte.charCodeAt(0));
-  return new File([bytes], 'color-coordinates-palette.png', { type: 'image/png' });
+  const parts = rgbPngParts(ctx.getImageData(0, 0, width, height));
+  return new File(parts, 'color-coordinates-palette.png', { type: 'image/png' });
 }

@@ -11,12 +11,12 @@
   <script type="module">
     import { homeCamera } from '../camera.mjs?v=curve-routes';
     import { fromHex, hex, palettePositions, samplePaletteCurve, spaces } from '../model.mjs?v=no-hue-badge';
-    import { createPaletteImage } from '../palette-image.mjs?v=share-safe-area';
+    import { createPaletteImage } from '../palette-image.mjs?v=rounded-card';
     import { generatePaletteName } from '../palette-name.mjs';
 
     await Promise.all([
       document.fonts.load('600 30px "Nunito Sans"'),
-      document.fonts.load('400 62px "Averia Serif Libre"'),
+      document.fonts.load('400 98px "Averia Serif Libre"'),
     ]);
     const controls = ['#EE607D', '#FFF08D', '#843DDA', '#58CBEA'].map(fromHex);
     const params = new URLSearchParams(location.search);
