@@ -26,7 +26,7 @@
     </script>
     <link rel="stylesheet" href="story.css?v=original-welcome">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-    <link rel="stylesheet" href="studio.css?v=palette-selection" />
+    <link rel="stylesheet" href="studio.css?v=share-other-options" />
   </head>
   <body>
     <header class="top">
@@ -53,16 +53,7 @@
           <div class="export-menu save-share-menu">
             <button type="button" data-export="share-link">Share link</button>
             <button type="button" data-export="image">Share image</button>
-            <hr>
-            <details class="share-more">
-              <summary>More</summary>
-              <div class="palette-copy-formats">
-                <button type="button" data-export="css">Copy CSS variables</button>
-                <button type="button" data-export="json">Copy JSON array</button>
-              </div>
-              <button type="button" data-export="link">Copy link</button>
-              <button type="button" data-export="png">Download palette PNG</button>
-            </details>
+            <button type="button" data-export="other" aria-haspopup="dialog">Other...</button>
           </div>
         </details>
       </nav>
@@ -290,10 +281,10 @@
         </div></div></section>
       </div>
     </aside>
-    <dialog id="palette-image-name-dialog" class="palette-image-name-dialog" aria-labelledby="palette-image-name-heading">
-      <form>
+    <dialog id="palette-image-name-dialog" class="share-dialog" aria-labelledby="palette-image-name-heading">
+      <form class="share-dialog-content">
         <h2 id="palette-image-name-heading">Name your palette</h2>
-        <button type="button" class="palette-image-name-close" aria-label="Close">
+        <button type="button" class="share-dialog-close" aria-label="Close">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
         <button type="button" class="palette-image-name-edit" aria-labelledby="palette-image-edit-label palette-image-current-name">
@@ -307,7 +298,21 @@
         <button class="palette-image-name-submit" type="submit">Continue to share</button>
       </form>
     </dialog>
+    <dialog id="palette-other-dialog" class="share-dialog" aria-labelledby="palette-other-heading">
+      <div class="share-dialog-content">
+        <h2 id="palette-other-heading">Other options</h2>
+        <button type="button" class="share-dialog-close" aria-label="Close">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <div class="palette-copy-formats">
+          <button type="button" data-export="css">Copy CSS variables</button>
+          <button type="button" data-export="json">Copy JSON array</button>
+        </div>
+        <button type="button" data-export="link">Copy link</button>
+        <button type="button" data-export="png">Download palette PNG</button>
+      </div>
+    </dialog>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=palette-selection"></script>
+    <script type="module" src="studio.mjs?v=share-other-options"></script>
   </body>
 </html>

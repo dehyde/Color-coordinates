@@ -1609,34 +1609,12 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   max-height: calc(100dvh - 82px);
   overflow-y: auto;
 }
-.palette-actions .share-more > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  -webkit-tap-highlight-color: transparent;
-}
-.share-more > summary::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
-.share-more[open] > summary::after { transform: translateY(1px) rotate(225deg); }
-.share-more:not([open]) > :not(summary) { display: none; }
-.palette-actions .share-more button { padding-inline-start: 18px; }
-.save-share-menu hr {
-  margin: 5px 6px;
-  border: 0;
-  border-top: 1px solid #515151;
-}
-.palette-image-name-dialog {
+.share-dialog {
   position: fixed;
   inset: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2) 0 auto;
   width: min(400px, calc(100% - 32px));
-  --name-dialog-max-height: calc(var(--visible-height, 100dvh) - 24px);
-  max-height: var(--name-dialog-max-height);
+  --share-dialog-max-height: calc(var(--visible-height, 100dvh) - 24px);
+  max-height: var(--share-dialog-max-height);
   margin: 0 auto;
   padding: 0;
   overflow: hidden;
@@ -1649,34 +1627,34 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   opacity: 0;
   transform: translateY(calc(-50% + 6px)) scale(.98);
 }
-.palette-image-name-dialog[open] { opacity: 1; transform: translateY(-50%); }
-.palette-image-name-dialog::backdrop { background: #000a; }
+.share-dialog[open] { opacity: 1; transform: translateY(-50%); }
+.share-dialog::backdrop { background: #000a; }
 @media (prefers-reduced-motion: no-preference) {
-  .palette-image-name-dialog {
+  .share-dialog {
     transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
   }
   @starting-style {
-    .palette-image-name-dialog[open] { opacity: 0; transform: translateY(calc(-50% + 6px)) scale(.98); }
+    .share-dialog[open] { opacity: 0; transform: translateY(calc(-50% + 6px)) scale(.98); }
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .palette-actions .share-toggle { transition: none; }
 }
-.palette-image-name-dialog form {
+.share-dialog-content {
   display: grid;
   gap: clamp(10px, calc(var(--visible-height, 100dvh) * .04), 16px);
   margin: 0;
   padding: clamp(16px, calc(var(--visible-height, 100dvh) * .05), 24px);
-  max-height: calc(var(--name-dialog-max-height) - 2px);
+  max-height: calc(var(--share-dialog-max-height) - 2px);
   overflow: auto;
   scrollbar-width: none;
 }
-.palette-image-name-dialog form::-webkit-scrollbar { display: none; }
-.palette-image-name-dialog h2 {
+.share-dialog-content::-webkit-scrollbar { display: none; }
+.share-dialog h2 {
   margin: 0 36px 0 0;
   font: 400 25px/1.18 var(--heading-font);
 }
-.palette-image-name-close {
+.share-dialog-close {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -1691,7 +1669,21 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   color: #e5e0db;
   cursor: pointer;
 }
-.palette-image-name-close:hover { background: #ffffff16; }
+.share-dialog-close:hover { background: #ffffff16; }
+#palette-other-dialog .palette-copy-formats { display: contents; }
+#palette-other-dialog [data-export] {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #ffffff36;
+  border-radius: 8px;
+  background: #1c1c1c;
+  color: inherit;
+  font: 600 15px/1.4 var(--body-font);
+  text-align: left;
+  cursor: pointer;
+}
+#palette-other-dialog [data-export]:hover { border-color: #ffffff70; }
 #palette-image-name,
 .palette-image-name-edit {
   width: 100%;
@@ -1739,7 +1731,7 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 }
 .palette-image-name-submit:hover:enabled { background: #fff; }
 .palette-image-name-submit:disabled { opacity: .56; cursor: default; }
-.palette-image-name-dialog :is(button, input):focus-visible {
+.share-dialog :is(button, input):focus-visible {
   outline: 2px solid #f1eeea;
   outline-offset: 2px;
 }

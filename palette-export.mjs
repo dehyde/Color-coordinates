@@ -45,21 +45,18 @@ export function readSharedPalette(hash) {
 }
 
 export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify, getImageScene) {
-  const copyFormats = bar.querySelector('.palette-copy-formats').cloneNode(true);
+  const otherDialog = document.querySelector('#palette-other-dialog');
+  const openOther = bindShareDialog(otherDialog);
+  const copyFormats = otherDialog.querySelector('.palette-copy-formats').cloneNode(true);
   copyFormats.classList.add('export-menu');
   paletteCopy.append(copyFormats);
-  const shareMenu = bar.querySelector('details');
-  const more = shareMenu.querySelector('.share-more');
-  const menus = [shareMenu, paletteCopy];
-  shareMenu.addEventListener('toggle', () => {
-    if (!shareMenu.open) more.open = false;
-  });
+  const menus = [bar.querySelector('details'), paletteCopy];
+  otherDialog.addEventListener('click', exportPalette);
   const imageExport = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
       menu.open = false;
-      if (menu === shareMenu) more.open = false;
       if (restoreFocus) menu.querySelector('summary').focus();
     }
   }
@@ -98,7 +95,9 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   async function exportPalette(event) {
     const action = event.target.closest('[data-export]')?.dataset.export;
     if (!action) return;
+    if (otherDialog.open) otherDialog.close();
     closeMenus(true);
+    if (action === 'other') return openOther();
     if (action === 'share-link') return shareLink(getLink());
     if (action === 'link') return copy(getLink(), 'Editable link');
     if (action === 'css' || action === 'json') return copy(paletteText(getColors(), action), action.toUpperCase() + ' palette');
@@ -135,6 +134,25 @@ async function shareImage(file, notify) {
   return true;
 }
 
+function bindShareDialog(dialog) {
+  const viewport = window.visualViewport;
+
+  function fitViewport() {
+    if (!dialog.open || !viewport) return;
+    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    dialog.style.setProperty('--visible-height', viewport.height + 'px');
+  }
+
+  viewport?.addEventListener('resize', fitViewport);
+  viewport?.addEventListener('scroll', fitViewport);
+  dialog.querySelector('.share-dialog-close').addEventListener('click', () => dialog.close());
+
+  return () => {
+    dialog.showModal();
+    fitViewport();
+  };
+}
+
 function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
   const input = dialog.querySelector('input');
   const edit = dialog.querySelector('.palette-image-name-edit');
@@ -142,7 +160,7 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
   const swatches = dialog.querySelector('.palette-image-name-swatches');
   const status = dialog.querySelector('[role="status"]');
   const share = dialog.querySelector('button[type="submit"]');
-  const viewport = window.visualViewport;
+  const openDialog = bindShareDialog(dialog);
   let lastPalette, suggestedName, savedName, submission;
 
   function syncName(colors) {
@@ -151,12 +169,6 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
     lastPalette = palette;
     suggestedName = generatePaletteName(colors);
     savedName = undefined;
-  }
-
-  function fitViewport() {
-    if (!dialog.open || !viewport) return;
-    dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
-    dialog.style.setProperty('--visible-height', viewport.height + 'px');
   }
 
   function showName(value) {
@@ -185,9 +197,6 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
     edit.focus();
   });
 
-  viewport?.addEventListener('resize', fitViewport);
-  viewport?.addEventListener('scroll', fitViewport);
-  dialog.querySelector('.palette-image-name-close').addEventListener('click', () => dialog.close());
   dialog.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
     if (share.disabled) return;
@@ -222,8 +231,7 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
       submission = null;
       share.disabled = false;
       status.textContent = '';
-      dialog.showModal();
-      fitViewport();
+      openDialog();
     },
     download() {
       const colors = getColors();

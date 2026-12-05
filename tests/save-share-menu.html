@@ -17,7 +17,7 @@
     const menu = doc.querySelector('.save-share-menu');
     const disclosure = menu.closest('details');
     const trigger = disclosure.querySelector('summary');
-    const more = menu.querySelector('.share-more');
+    const other = doc.querySelector('#palette-other-dialog');
     let copied, shared, canShare = true;
     Object.defineProperty(win.navigator, 'clipboard', { value: {
       writeText: async value => { copied = value; },
@@ -29,24 +29,25 @@
       check(doc.querySelectorAll('.palette-actions > details > summary').length === 1, 'Use a single header disclosure');
       check(trigger.getAttribute('aria-label') === 'Share', 'The disclosure should have an accessible name');
       const actions = [...menu.querySelectorAll('button[data-export]')].map(button => button.dataset.export);
-      check(actions.join() === 'share-link,image,css,json,link,png', 'Preserve the actions and their priority');
+      check(actions.join() === 'share-link,image,other', 'Keep three top-level actions in order');
+      check(!menu.querySelector('hr, details') && menu.lastElementChild.textContent === 'Other...',
+        'Show Other... as a plain item');
       doc.querySelector('#color-increase').click();
       check(!trigger.textContent.trim() && trigger.querySelector('svg'), 'Keep the Share trigger icon-only');
-      check(menu.querySelectorAll('hr').length === 1, 'Use one menu separator');
 
       const choose = async action => {
         trigger.focus();
         trigger.click();
         check(disclosure.open, 'The disclosure should open');
-        const button = menu.querySelector('[data-export="' + action + '"]');
-        if (more.contains(button)) {
-          check(!more.open && !button.checkVisibility({ contentVisibilityAuto: true }), 'Additional actions should start collapsed');
-          more.querySelector('summary').click();
-          check(more.open && button.getClientRects().length, 'More should reveal additional actions');
+        let button = menu.querySelector('[data-export="' + action + '"]');
+        if (!button) {
+          menu.querySelector('[data-export="other"]').click();
+          check(other.open && !disclosure.open, 'Open Other options and close the Share menu');
+          button = other.querySelector('[data-export="' + action + '"]');
         }
         button.click();
         await Promise.resolve();
-        check(!disclosure.open && doc.activeElement === trigger, 'Return focus to the disclosure');
+        check(!other.open && !disclosure.open && doc.activeElement === trigger, 'Return focus to the disclosure');
       };
       await choose('share-link');
       check(Object.keys(shared).join() === 'url', 'Native link sharing should send only the URL');
@@ -91,7 +92,7 @@
       check(name.hidden && doc.activeElement !== name && displayedName.textContent === generatePaletteName(colors),
         'Open in read mode with a name generated from the palette');
       check(dialog.querySelectorAll('.palette-image-name-swatches span').length === colors.length, 'Show each palette color');
-      dialog.querySelector('.palette-image-name-close').click();
+      dialog.querySelector('.share-dialog-close').click();
       check(!dialog.open && doc.activeElement === trigger, 'Closing should return focus without sharing');
 
       openNameDialog();
