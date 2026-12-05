@@ -1,6 +1,6 @@
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=portrait-share';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=portrait-volume';
 import {
   clamp,
   editableColor,
@@ -9,7 +9,6 @@ import {
   isEditablePosition,
   lerp,
   palettePositions,
-  positionOf,
   presets,
   samplePaletteCurve,
   spaces,
@@ -18,7 +17,7 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=touch-rails';
+import { drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=portrait-volume';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
 import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=touch-rails';
@@ -306,11 +305,8 @@ function paint(timestamp = performance.now()) {
     path: curveSamples,
     samples: paletteSamples,
   };
-  const playgroundScale = mobileSpaceScale(state.key);
-  const viewCamera = { ...camera, zoom: camera.zoom * spaceZoom[state.key] * mobileMagnification * (presentation ? 1 : playgroundScale) };
+  const viewCamera = currentViewCamera();
   if (presentation) {
-    Object.assign(viewCamera, presentation.camera);
-    viewCamera.zoom *= lerp(presentation.zoomFactor, playgroundScale, presentation.unlock);
     scene.presentation = presentation;
     if (mobileLayout.matches) scene.storySilhouette = byId('story-silhouette');
     scene.controls = [presentation.marker, ...state.controls.slice(1)];
@@ -749,13 +745,25 @@ for (const [key, space] of Object.entries(spaces)) {
     changeDrawingSpace(key);
   };
 }
+function currentViewCamera() {
+  const playgroundScale = mobileSpaceScale(state.key);
+  const zoom = camera.zoom * spaceZoom[state.key] * mobileMagnification;
+  const view = { ...camera, zoom: zoom * (presentation ? 1 : playgroundScale) };
+  if (presentation) {
+    Object.assign(view, presentation.camera);
+    view.zoom *= lerp(presentation.zoomFactor, playgroundScale, presentation.unlock);
+  }
+  return view;
+}
 bindPaletteExports(paletteActions, document.querySelector('.palette-copy'), () => paletteSamples.map(sample => hex(sample.rgb)),
   () => paletteLink(location.href, state), setNotice, () => ({
-    curve: curveSamples,
-    project: state.key === state.drawIn
-      ? sample => sample.position
-      : sample => positionOf(spaces[state.key], sample.rgb),
-    camera: { ...camera, ...presentation?.camera },
+    space: spaces[state.key],
+    drawingSpace: spaces[state.drawIn],
+    controls: state.controls,
+    freeHandles: state.freeHandles,
+    path: curveSamples,
+    samples: paletteSamples,
+    camera: currentViewCamera(),
   }));
 
 for (const [id, change] of [['color-decrease', -1], ['color-increase', 1]]) {

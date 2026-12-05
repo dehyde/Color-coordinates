@@ -1,4 +1,4 @@
-import { createPaletteImage } from './palette-image.mjs';
+import { createPaletteImage } from './palette-image.mjs?v=portrait-volume';
 import { spaces } from './model.mjs?v=no-hue-badge';
 
 export function paletteText(colors, format) {

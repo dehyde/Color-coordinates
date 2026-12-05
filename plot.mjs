@@ -444,7 +444,7 @@ function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, 
   ctx.restore();
 }
 
-function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, miniature, amount = miniature ? 1 : 0) {
+function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { width, height, dpi }, miniature, amount) {
   const showSilhouette = scene.showSilhouette && amount < 1;
   const { cloudMode } = scene;
   if (!showSilhouette && !scene.showBoundary && cloudMode === 'off') return;
@@ -459,8 +459,8 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
     layerImages.set(canvas, { image: document.createElement('canvas') });
   const cache = layerImages.get(canvas);
   const key = [
-    canvas.clientWidth,
-    canvas.clientHeight,
+    width,
+    height,
     dpi,
     camera.yaw,
     camera.pitch,
@@ -473,6 +473,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
     scene.showBoundary,
     scene.boundaryWidth,
     scene.showContour,
+    scene.clipCloud,
     showSilhouette,
     miniature,
     amount,
@@ -511,8 +512,6 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
     if (image.width !== canvas.width) image.width = canvas.width;
     if (image.height !== canvas.height) image.height = canvas.height;
     const layer = image.getContext('2d');
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
     layer.setTransform(dpi, 0, 0, dpi, 0, 0);
     layer.clearRect(0, 0, width, height);
     const channels = scene.presentation?.cubeConstruction?.channels;
@@ -569,7 +568,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
         gridLayer.clearRect(0, 0, width, height);
       }
       gridLayer.save();
-      if (cutDepth !== null && mainGrid && fill === 1) gridLayer.clip(cache.footprint);
+      if (showSilhouette && (scene.clipCloud || (cutDepth !== null && mainGrid && fill === 1))) gridLayer.clip(cache.footprint);
       drawCloud(
         gridLayer,
         cloudMode,
@@ -644,7 +643,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, dpi, 
       background.restore();
     }
   }
-  ctx.drawImage(cache.image, 0, 0, canvas.clientWidth, canvas.clientHeight);
+  ctx.drawImage(cache.image, 0, 0, width, height);
   return cache.gridAnimating;
 }
 
@@ -917,14 +916,14 @@ function drawRgbConstruction(ctx, project, axes, { channels, opacity }) {
   }]);
 }
 
-export function drawPlot(canvas, space, camera, scene, miniature = false, transitionAmount = null) {
+export function drawPlot(canvas, space, camera, scene, miniature = false, transitionAmount = null, viewport = null) {
   const amount = transitionAmount ?? (miniature ? 1 : 0);
   if (scene.storySilhouette) scene.storySilhouette.getContext('2d').clearRect(0, 0, scene.storySilhouette.width, scene.storySilhouette.height);
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight;
+  const w = viewport?.width ?? canvas.clientWidth,
+    h = viewport?.height ?? canvas.clientHeight;
   if (!w || !h) return null;
   const displayDpi = window.devicePixelRatio || 1;
-  const dpi = scene.nativeResolution ? displayDpi : Math.min(displayDpi, 2);
+  const dpi = viewport?.dpi ?? (scene.nativeResolution ? displayDpi : Math.min(displayDpi, 2));
   const bw = Math.round(w * dpi),
     bh = Math.round(h * dpi);
   if (canvas.width !== bw || canvas.height !== bh) {
@@ -958,7 +957,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     flatSurface: volume === 0,
     project: ([x, y, z]) => project([x, y * volume, z]),
   };
-  const gridAnimating = ctx.globalAlpha > 0 && drawReferenceLayers(canvas, ctx, space, camera, build ? { ...scene, showContour: false, showBoundary: false } : scene, referenceTransform, dpi, miniature, amount);
+  const gridAnimating = ctx.globalAlpha > 0 && drawReferenceLayers(canvas, ctx, space, camera, build ? { ...scene, showContour: false, showBoundary: false } : scene, referenceTransform, { width: w, height: h, dpi }, miniature, amount);
   ctx.restore();
   const selected = scene.selected === null ? null : scene.controls[scene.selected];
   const allAxes = axesFor(

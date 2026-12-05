@@ -1,5 +1,6 @@
 import { cameraTransform } from './camera.mjs?v=curve-routes';
-import { hex } from './model.mjs?v=no-hue-badge';
+import { controlPosition, positionOf } from './model.mjs?v=no-hue-badge';
+import { drawPlot } from './plot.mjs?v=portrait-volume';
 
 const width = 1080;
 const height = 1920;
@@ -12,7 +13,7 @@ function paintBackground(ctx) {
   light.addColorStop(0, '#303036');
   light.addColorStop(1, '#171719');
   ctx.fillStyle = light;
-  ctx.fillRect(0, 0, width, 1184);
+  ctx.fillRect(0, 0, width, height);
 
   if (!grain) {
     grain = document.createElement('canvas');
@@ -32,61 +33,49 @@ function paintBackground(ctx) {
   ctx.fillRect(0, 0, width, height);
 }
 
-function drawCurve(ctx, curve, project, camera) {
-  const transform = cameraTransform({ ...camera, zoom: 1 }, 0, 0, 1);
-  const points = curve.map(sample => transform.project(project(sample)));
-  const xs = points.map(point => point[0]);
-  const ys = points.map(point => point[1]);
-  const left = Math.min(...xs), right = Math.max(...xs);
-  const top = Math.min(...ys), bottom = Math.max(...ys);
-  // Fit the current projection to the portrait area. A minimum span keeps
-  // nearly coincident colors from being magnified into a full-size curve.
-  const scale = Math.min(796 / Math.max(right - left, .28), 840 / Math.max(bottom - top, .28));
-  const screen = points.map(([x, y]) => [
-    540 + (x - (left + right) / 2) * scale,
-    618 + (y - (top + bottom) / 2) * scale,
-  ]);
-
-  ctx.beginPath();
-  for (let y = 120; y <= 1128; y += 42) {
-    for (let x = 78; x <= 1002; x += 42) {
-      ctx.moveTo(x - 4, y);
-      ctx.lineTo(x + 4, y);
-      ctx.moveTo(x, y - 4);
-      ctx.lineTo(x, y + 4);
-    }
-  }
-  ctx.lineWidth = 1.3;
-  ctx.strokeStyle = '#ffffff28';
-  ctx.stroke();
-
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(...screen[0]);
-  for (const point of screen.slice(1)) ctx.lineTo(...point);
-  ctx.lineWidth = 36;
-  ctx.strokeStyle = '#0d0d0fb8';
-  ctx.stroke();
-
-  const colors = curve.map(sample => hex(sample.rgb));
-  ctx.beginPath();
-  ctx.fillStyle = colors[0];
-  ctx.arc(...screen[0], 13, 0, 2 * Math.PI);
-  ctx.fill();
-  ctx.lineWidth = 26;
-  for (let i = 1; i < screen.length; i++) {
-    const from = screen[i - 1], to = screen[i];
-    if (from[0] === to[0] && from[1] === to[1]) continue;
-    const gradient = ctx.createLinearGradient(...from, ...to);
-    gradient.addColorStop(0, colors[i - 1]);
-    gradient.addColorStop(1, colors[i]);
-    ctx.strokeStyle = gradient;
-    ctx.beginPath();
-    ctx.moveTo(...from);
-    ctx.lineTo(...to);
-    ctx.stroke();
-  }
+function drawHero(ctx, { space, camera, ...scene }) {
+  // Draw at app-like logical dimensions, with a fixed PNG pixel density.
+  const viewport = { width: 432, height: 456, dpi: 2.5 };
+  const plot = document.createElement('canvas');
+  const { project } = cameraTransform({ ...camera, zoom: 1 }, 0, 0, 1);
+  const points = [
+    ...space.frame.flat(),
+    ...scene.controls.map((rgb, index) => controlPosition(space, rgb, scene.freeHandles[index])),
+    ...scene.path.map(sample => space === scene.drawingSpace ? sample.position : positionOf(space, sample.rgb)),
+  ].map(project);
+  // Keep the current viewing angle and zoom, reducing the zoom only when the
+  // volume or a free handle would exceed the poster's margins.
+  const plotScale = Math.min(viewport.width / 3.65, viewport.height / 3.35);
+  const xExtent = Math.max(1, ...points.map(([x]) => Math.abs(x)));
+  const yExtent = Math.max(1, ...points.map(([, y]) => Math.abs(y)));
+  const zoom = Math.min(camera.zoom,
+    (viewport.width / 2 - 40) / (plotScale * xExtent),
+    (viewport.height / 2 - 40) / (plotScale * yExtent));
+  drawPlot(plot, space, { ...camera, zoom }, {
+    ...scene,
+    cloudMode: 'grid',
+    showSilhouette: true,
+    clipCloud: true,
+    contourOpacity: .38,
+    displayScale: 1.35,
+    transitionNarrow: false,
+    selected: null,
+    reducedMotion: true,
+  }, false, null, viewport);
+  // Fade only the shadow near the raster edges so it blends into the card.
+  const layer = plot.getContext('2d');
+  layer.save();
+  layer.resetTransform();
+  const edge = layer.createLinearGradient(0, 0, 0, plot.height);
+  edge.addColorStop(0, '#0000');
+  edge.addColorStop(.08, '#000');
+  edge.addColorStop(.92, '#000');
+  edge.addColorStop(1, '#0000');
+  layer.globalCompositeOperation = 'destination-in';
+  layer.fillStyle = edge;
+  layer.fillRect(0, 0, plot.width, plot.height);
+  layer.restore();
+  ctx.drawImage(plot, 0, 40);
 }
 
 function drawSwatches(ctx, colors) {
@@ -117,13 +106,13 @@ function drawSwatches(ctx, colors) {
   }
 }
 
-export function createPaletteImage(colors, { curve, project, camera }) {
+export function createPaletteImage(colors, scene) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   paintBackground(ctx);
-  drawCurve(ctx, curve, project, camera);
+  drawHero(ctx, scene);
   drawSwatches(ctx, colors);
   ctx.font = '730 36px "Nunito Sans", sans-serif';
   ctx.fillStyle = '#dbd9dc';

@@ -11,13 +11,16 @@
   <script type="module">
     import { homeCamera } from '../camera.mjs?v=curve-routes';
     import { fromHex, hex, palettePositions, samplePaletteCurve, spaces } from '../model.mjs?v=no-hue-badge';
-    import { createPaletteImage } from '../palette-image.mjs';
+    import { createPaletteImage } from '../palette-image.mjs?v=portrait-volume';
 
     await document.fonts.load('730 36px "Nunito Sans"');
     const controls = ['#EE607D', '#FFF08D', '#843DDA', '#58CBEA'].map(fromHex);
-    const curve = samplePaletteCurve(controls, spaces.rgb, 161);
-    const colors = samplePaletteCurve(controls, spaces.rgb, 5, palettePositions(5, 0)).map(sample => hex(sample.rgb));
-    const file = createPaletteImage(colors, { curve, project: sample => sample.position, camera: homeCamera() });
+    const space = spaces.rgb;
+    const path = samplePaletteCurve(controls, space, 161);
+    const samples = samplePaletteCurve(controls, space, 5, palettePositions(5, 0));
+    const file = createPaletteImage(samples.map(sample => hex(sample.rgb)), {
+      space, drawingSpace: space, controls, freeHandles: [], path, samples, camera: homeCamera(),
+    });
     const url = URL.createObjectURL(file);
     document.querySelector('#preview').src = url;
     const download = document.querySelector('#download');
