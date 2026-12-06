@@ -31,7 +31,7 @@
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-    <link rel="stylesheet" href="studio.css?v=palette-clearance" />
+    <link rel="stylesheet" href="studio.css?v=desktop-share" />
   </head>
   <body>
     <header class="top">
@@ -317,7 +317,30 @@
         <button type="button" data-export="png">Download palette PNG</button>
       </div>
     </dialog>
+    <dialog id="palette-format-dialog" class="share-dialog" aria-labelledby="palette-format-heading">
+      <form class="share-dialog-content">
+        <h2 id="palette-format-heading">Other options</h2>
+        <button type="button" class="share-dialog-close" aria-label="Close">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <div class="share-format-options" role="radiogroup" aria-label="Palette format">
+          <label><input class="visually-hidden" type="radio" name="format" value="css" checked><span>CSS variables</span></label>
+          <label><input class="visually-hidden" type="radio" name="format" value="json"><span>JSON array</span></label>
+        </div>
+        <button class="palette-image-name-submit" type="submit">Copy</button>
+      </form>
+    </dialog>
+    <dialog id="palette-link-dialog" class="share-dialog" aria-labelledby="palette-link-heading">
+      <form class="share-dialog-content">
+        <h2 id="palette-link-heading">Share link</h2>
+        <button type="button" class="share-dialog-close" aria-label="Close">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <input class="share-link-input" type="text" aria-label="Palette link" readonly>
+        <button class="palette-image-name-submit" type="submit" aria-live="polite">Copy</button>
+      </form>
+    </dialog>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=wheel-fix"></script>
+    <script type="module" src="studio.mjs?v=desktop-share"></script>
   </body>
 </html>

@@ -45,6 +45,15 @@ export function readSharedPalette(hash) {
 }
 
 export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify, getImageScene) {
+  const desktop = matchMedia('(pointer: fine) and (hover: hover)');
+  const formatDialog = document.querySelector('#palette-format-dialog');
+  const openFormats = bindShareDialog(formatDialog);
+  const formatForm = formatDialog.querySelector('form');
+  const linkDialog = document.querySelector('#palette-link-dialog');
+  const openLink = bindShareDialog(linkDialog);
+  const linkInput = linkDialog.querySelector('input');
+  const linkCopy = linkDialog.querySelector('button[type="submit"]');
+  let copiedTimer;
   const otherDialog = document.querySelector('#palette-other-dialog');
   const openOther = bindShareDialog(otherDialog);
   const copyFormats = otherDialog.querySelector('.palette-copy-formats').cloneNode(true);
@@ -52,7 +61,7 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   paletteCopy.append(copyFormats);
   const menus = [bar.querySelector('details'), paletteCopy];
   otherDialog.addEventListener('click', exportPalette);
-  const imageExport = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify);
+  const imageExport = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify, desktop);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
@@ -76,10 +85,26 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     try {
       await navigator.clipboard.writeText(text);
       notify(label + ' copied.');
+      return true;
     } catch {
       window.prompt('Copy ' + label.toLowerCase(), text);
+      return false;
     }
   }
+  formatForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const format = new FormData(formatForm).get('format');
+    formatDialog.close();
+    copy(paletteText(getColors(), format), format.toUpperCase() + ' palette');
+  });
+  linkDialog.querySelector('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!await copy(linkInput.value, 'Editable link') || !linkDialog.open) return;
+    clearTimeout(copiedTimer);
+    linkCopy.textContent = 'Copied';
+    copiedTimer = setTimeout(() => { linkCopy.textContent = 'Copy'; }, 1500);
+  });
+
   async function shareLink(url) {
     const data = { url };
     try {
@@ -97,8 +122,22 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     if (!action) return;
     if (otherDialog.open) otherDialog.close();
     closeMenus(true);
-    if (action === 'other') return openOther();
-    if (action === 'share-link') return shareLink(getLink());
+    if (action === 'other') {
+      if (!desktop.matches) return openOther();
+      formatForm.reset();
+      return openFormats();
+    }
+    if (action === 'share-link') {
+      if (!desktop.matches) return shareLink(getLink());
+      clearTimeout(copiedTimer);
+      linkCopy.textContent = 'Copy';
+      linkInput.value = getLink();
+      openLink();
+      linkInput.focus();
+      linkInput.select();
+      linkInput.scrollLeft = 0;
+      return;
+    }
     if (action === 'link') return copy(getLink(), 'Editable link');
     if (action === 'css' || action === 'json') return copy(paletteText(getColors(), action), action.toUpperCase() + ' palette');
     if (action === 'image') return imageExport.open();
@@ -106,14 +145,27 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   }
 }
 
-function downloadImage(file, notify) {
+function downloadImage(file) {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  notify('Palette PNG downloaded.');
+}
+
+async function copyAndDownloadImage(file, notify) {
+  const copied = (async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  downloadImage(file);
+  notify(await copied ? 'Palette image copied and downloaded.' : 'Palette image downloaded. Could not copy it to the clipboard.');
+  return true;
 }
 
 async function shareImage(file, notify) {
@@ -129,7 +181,8 @@ async function shareImage(file, notify) {
     await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
     notify('Palette image copied.');
   } catch {
-    downloadImage(file, notify);
+    downloadImage(file);
+    notify('Palette PNG downloaded.');
   }
   return true;
 }
@@ -153,7 +206,7 @@ function bindShareDialog(dialog) {
   };
 }
 
-function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
+function bindImageNameDialog(dialog, getColors, getImageScene, notify, desktop) {
   const input = dialog.querySelector('input');
   const edit = dialog.querySelector('.palette-image-name-edit');
   const name = dialog.querySelector('#palette-image-current-name');
@@ -209,7 +262,8 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
       commitName();
       savedName = name.textContent;
       const file = createPaletteImage(colors, getImageScene(), savedName);
-      if (await shareImage(file, notify) && dialog.open && submission === request) dialog.close();
+      const sendImage = desktop.matches ? copyAndDownloadImage : shareImage;
+      if (await sendImage(file, notify) && dialog.open && submission === request) dialog.close();
     } catch {
       if (submission === request) status.textContent = 'Could not share the palette image. Please try again.';
     } finally {
@@ -237,7 +291,8 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify) {
       const colors = getColors();
       syncName(colors);
       try {
-        downloadImage(createPaletteImage(colors, getImageScene(), savedName ?? suggestedName), notify);
+        downloadImage(createPaletteImage(colors, getImageScene(), savedName ?? suggestedName));
+        notify('Palette PNG downloaded.');
       } catch {
         notify('Could not download the palette image. Please try again.');
       }
