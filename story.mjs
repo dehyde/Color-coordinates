@@ -864,8 +864,6 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
         !event.cancelable || event.defaultPrevented || document.querySelector('dialog[open]') ||
         (dragging && interaction.hasPointerCapture(dragging.pointer))) return;
     const target = event.target;
-    if (target instanceof Element && scroll.contains(target) &&
-        !target.closest('#essay-scroll[data-caption-layout] .essay-frame')) return;
     const delta = wheelPixels(event);
     if (!delta || innerScrollerCanMove(target, delta)) return;
 
