@@ -1526,11 +1526,13 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 #notifications {
   position: absolute;
   z-index: 3;
-  top: 120px;
+  --notice-offset: 120px;
+  --notice-max-width: 420px;
+  top: var(--notice-offset);
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: min(420px, calc(100% - 32px));
+  max-width: min(var(--notice-max-width), calc(100% - 32px));
   padding: 10px 14px 10px 39px;
   border: 1px solid #ffffff1c;
   border-radius: 7px;
@@ -1538,6 +1540,12 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   color: #c9c9c9;
   font: 11px/1.45 var(--mono);
   pointer-events: none;
+}
+#notifications:popover-open {
+  position: fixed;
+  inset: calc(var(--notice-plot-top) + var(--notice-offset)) auto auto var(--notice-plot-center);
+  max-width: min(var(--notice-max-width), calc(var(--notice-plot-width) - 32px));
+  margin: 0;
 }
 #notifications:not(:has(> p:not(:empty), #drawing-note:not([hidden]))) { display: none; }
 .notice-hand {
@@ -1568,7 +1576,7 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
 #notifications > p:empty { display: none !important; }
 #notifications > p:not(:empty) ~ p:not(:empty) { margin-top: 6px; }
 @media (max-width: 760px) {
-  #notifications { top: 162px; max-width: min(360px, calc(100% - 32px)); }
+  #notifications { --notice-offset: 162px; --notice-max-width: 360px; }
 }
 
 .stage-foot { gap: 84px; }
@@ -1823,7 +1831,7 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   html:not([data-guided]) .palette-actions .share-toggle { min-height: 44px; }
   html:is(:not([data-guided]), [data-story-exit]) .stage-foot { top: 75px; font-size: 10px; gap: 18px; }
   html:is(:not([data-guided]), [data-story-exit]) .linked { top: 101px; }
-  html:not([data-guided]) #notifications { top: 161px; }
+  html:not([data-guided]) #notifications { --notice-offset: 161px; }
 }
 
 @media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1024px) and (max-height: 540px) {

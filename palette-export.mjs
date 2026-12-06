@@ -44,11 +44,15 @@ export function readSharedPalette(hash) {
   }
 }
 
+const waitForNotice = () => new Promise(resolve => setTimeout(resolve, 900));
+
 export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify, getImageScene) {
   const desktop = matchMedia('(pointer: fine) and (hover: hover)');
   const formatDialog = document.querySelector('#palette-format-dialog');
   const openFormats = bindShareDialog(formatDialog);
   const formatForm = formatDialog.querySelector('form');
+  const formatCopy = formatForm.querySelector('button[type="submit"]');
+  let formatSession = 0;
   const linkDialog = document.querySelector('#palette-link-dialog');
   const openLink = bindShareDialog(linkDialog);
   const linkInput = linkDialog.querySelector('input');
@@ -91,11 +95,14 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
       return false;
     }
   }
-  formatForm.addEventListener('submit', event => {
+  formatForm.addEventListener('submit', async event => {
     event.preventDefault();
+    if (formatCopy.disabled) return;
+    formatCopy.disabled = true;
+    const session = formatSession;
     const format = new FormData(formatForm).get('format');
-    formatDialog.close();
-    copy(paletteText(getColors(), format), format.toUpperCase() + ' palette');
+    if (await copy(paletteText(getColors(), format), format.toUpperCase() + ' palette')) await waitForNotice();
+    if (formatSession === session && formatDialog.open) formatDialog.close();
   });
   linkDialog.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -124,7 +131,9 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
     closeMenus(true);
     if (action === 'other') {
       if (!desktop.matches) return openOther();
+      formatSession++;
       formatForm.reset();
+      formatCopy.disabled = false;
       return openFormats();
     }
     if (action === 'share-link') {
@@ -263,7 +272,13 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify, desktop) 
       savedName = name.textContent;
       const file = createPaletteImage(colors, getImageScene(), savedName);
       const sendImage = desktop.matches ? copyAndDownloadImage : shareImage;
-      if (await sendImage(file, notify) && dialog.open && submission === request) dialog.close();
+      let announced = false;
+      const sent = await sendImage(file, message => {
+        notify(message);
+        announced = true;
+      });
+      if (announced && dialog.open && submission === request) await waitForNotice();
+      if (sent && dialog.open && submission === request) dialog.close();
     } catch {
       if (submission === request) status.textContent = 'Could not share the palette image. Please try again.';
     } finally {

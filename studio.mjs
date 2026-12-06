@@ -1,7 +1,7 @@
 import { startShareGlow } from './share-glow.mjs?v=image-preview';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
-import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=desktop-share';
+import { bindPaletteExports, paletteHash, paletteLink, readSharedPalette } from './palette-export.mjs?v=toast-layer';
 import {
   clamp,
   editableColor,
@@ -391,9 +391,48 @@ function noticeCountdown(element, dismiss) {
     },
   };
 }
+const notifications = byId('notifications');
+const noticeHome = notifications.parentElement;
+const noticeAnchor = notifications.nextElementSibling;
+const shareDialogs = [...document.querySelectorAll('.share-dialog')];
+
+function syncNoticeLayer() {
+  if (typeof notifications.showPopover !== 'function') return;
+  const dialog = shareDialogs.find(dialog => dialog.open);
+  if (!dialog) {
+    if (notifications.parentElement === noticeHome) return;
+    notifications.hidePopover();
+    notifications.removeAttribute('popover');
+    noticeHome.insertBefore(notifications, noticeAnchor);
+    return;
+  }
+
+  const plot = noticeHome.getBoundingClientRect();
+  notifications.style.setProperty('--notice-plot-top', plot.top + 'px');
+  notifications.style.setProperty('--notice-plot-center', plot.left + plot.width / 2 + 'px');
+  notifications.style.setProperty('--notice-plot-width', plot.width + 'px');
+  if (notifications.parentElement === dialog) return;
+  if (notifications.matches(':popover-open')) notifications.hidePopover();
+  notifications.setAttribute('popover', 'manual');
+  // Keep the live region accessible inside the modal while painting it above
+  // the dialog and backdrop in a separate top-layer entry.
+  dialog.append(notifications);
+  notifications.showPopover();
+}
+
+const noticeDialogObserver = new MutationObserver(syncNoticeLayer);
+for (const dialog of shareDialogs) noticeDialogObserver.observe(dialog, {
+  attributes: true,
+  attributeFilter: ['open'],
+});
+new ResizeObserver(syncNoticeLayer).observe(noticeHome);
+window.visualViewport?.addEventListener('resize', syncNoticeLayer);
+window.visualViewport?.addEventListener('scroll', syncNoticeLayer);
+
 const messageTimer = noticeCountdown(byId('notice'), () => setNotice(''));
 function setNotice(text, persistent = false) {
   messageTimer.clear();
+  if (text) syncNoticeLayer();
   setNoticeText(byId('notice'), text);
   if (text && !persistent) messageTimer.start(4500);
 }
