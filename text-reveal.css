@@ -1,0 +1,9 @@
+html[data-reveal-pending] #welcome-title { opacity: 0; }
+html[data-reveal-pending] .reveal-wordmark { opacity: .35; font-family: system-ui,sans-serif; }
+.brand:focus-visible .reveal-wordmark { opacity: 1 !important; }
+.reveal-wordmark { position: relative; }
+#welcome-title .reveal-fallback, .reveal-wordmark .reveal-fallback { position: absolute; inset: 0; pointer-events: none; }
+#welcome-title .reveal-fallback { padding: inherit; font-family: Georgia,serif; }
+.reveal-wordmark .reveal-fallback { font-family: system-ui,sans-serif; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { html[data-reveal-pending] #welcome-title,html[data-reveal-pending] .reveal-wordmark { opacity: 1; } }
+#welcome-title span { color: inherit; }
