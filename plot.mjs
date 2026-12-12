@@ -216,12 +216,10 @@ function meshFootprint(triangles, project) {
   return path;
 }
 
-export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity, shadowContext = ctx, outlineWidth = 1) {
+export function drawSilhouette(ctx, mask, outline, triangles, project, width, height, dpi, zoom, visibility = 1, cutDepth = null, convex = false, drawShadow = true, outlineOpacity = contourOpacity, shadowContext = ctx, outlineWidth = 1, viewportOutline = false) {
   const expansion = (64 * zoom) / 0.85;
   const blur = (96 * zoom) / 0.85;
   const padding = expansion + blur * 2;
-  const maskWidth = Math.ceil((width + padding * 2) * dpi);
-  const maskHeight = Math.ceil((height + padding * 2) * dpi);
   // The wide penumbra carries no fine detail. Rasterize it separately so orbiting
   // does not require a viewport-sized native-resolution shadow blur on every frame.
   const shadowScale = Math.min(dpi, 0.35);
@@ -298,11 +296,18 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
   if (!outline) return path;
 
   // Subtract the inner shape from a slightly larger one, leaving only its outer contour.
+  // The story cylinder changes zoom every frame. Only the shadow needs
+  // overscan here. Keep the padded outline for the entry perimeter trace.
+  // Retain the subpixel alignment of the original stroke and blit.
+  const inset = viewportOutline ? (padding * dpi % 1) / dpi : padding;
+  const margin = viewportOutline ? 1 / dpi : padding;
+  const maskWidth = Math.ceil((width + margin * 2) * dpi);
+  const maskHeight = Math.ceil((height + margin * 2) * dpi);
   if (outline.width !== maskWidth) outline.width = maskWidth;
   if (outline.height !== maskHeight) outline.height = maskHeight;
   const outlineContext = outline.getContext('2d');
-  outlineContext.setTransform(dpi, 0, 0, dpi, padding * dpi, padding * dpi);
-  outlineContext.clearRect(-padding, -padding, outline.width / dpi, outline.height / dpi);
+  outlineContext.setTransform(dpi, 0, 0, dpi, inset * dpi, inset * dpi);
+  outlineContext.clearRect(-inset, -inset, outline.width / dpi, outline.height / dpi);
   outlineContext.save();
   outlineContext.fillStyle = contourColor;
   outlineContext.strokeStyle = contourColor;
@@ -319,7 +324,7 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
 
   ctx.save();
   ctx.globalAlpha = outlineOpacity * visibility;
-  ctx.drawImage(outline, -padding, -padding, outline.width / dpi, outline.height / dpi);
+  ctx.drawImage(outline, -inset, -inset, outline.width / dpi, outline.height / dpi);
   ctx.restore();
   return path;
 }
@@ -650,6 +655,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
           entry ? 0 : (scene.contourOpacity ?? contourOpacity),
           shadowContext,
           scene.contourWidth,
+          space === spaces.hsl && !entry && scene.presentation?.volume != null,
         );
 
         if (entry) cache.entryPerimeter = roundedPerimeter(triangles, transform.project, scene.silhouetteZoom ?? camera.zoom, width, height);

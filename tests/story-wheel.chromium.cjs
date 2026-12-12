@@ -61,3 +61,40 @@ test('the wordmark and palette outside the story scroll chain receive wheel inpu
     assert.equal(await top(), before + 120, 'wheel over a palette swatch should scroll the story');
   });
 });
+
+test('the story cylinder reuses a viewport-sized contour as zoom changes', async () => {
+  await withStory(async page => {
+    const contours = await page.evaluate(async () => {
+      const { drawPlot } = await import('/plot.mjs');
+      const { spaces } = await import('/model.mjs?v=no-hue-badge');
+      const canvas = document.createElement('canvas');
+      const scene = {
+        showSilhouette: true, cloudMode: 'off', selected: null, path: [], samples: [],
+        controls: Array(4).fill([.5, .5, .5]),
+      };
+      const outlines = new Map();
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+        // The contour is the only full-resolution layer with a sampling border.
+        if (source.width > canvas.width && source.height > canvas.height) {
+          const sizes = outlines.get(source) ?? [];
+          sizes.push([source.width, source.height]);
+          outlines.set(source, sizes);
+        }
+        return draw.call(this, source, ...args);
+      };
+      try {
+        for (const volume of [0, .25, .5, .75, 1, .5, 0]) {
+          scene.presentation = { volume, labelOpacity: 0, pair: 0, handles: 0 };
+          const camera = { yaw: -1.2 + 1.99 * volume, pitch: Math.PI/2 - .89 * volume, zoom: 1 - .36 * volume };
+          drawPlot(canvas, spaces.hsl, camera, scene, false, null, { width: 640, height: 480, dpi: 2 });
+        }
+      } finally {
+        CanvasRenderingContext2D.prototype.drawImage = draw;
+      }
+      return [...outlines.values()];
+    });
+    assert.equal(contours.length, 1);
+    assert.deepEqual(contours[0], Array(7).fill([1282, 962]));
+  });
+});
