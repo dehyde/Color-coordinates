@@ -16,6 +16,29 @@ export function hslSaturationReference(yaw) {
   return { points, labels: [{ text: 'S', position: direction }] };
 }
 
+// Advance along projected arc length without changing the already-drawn color stops.
+const entryCurves = new WeakMap();
+function traceEntryCurve(canvas, points, progress) {
+  if (!progress || points.length < 2) return {points: [], partial: 1};
+  if (progress === 1) return {points, partial: 1};
+  const key = points.flat().join(',');
+  let cache = entryCurves.get(canvas);
+  if (cache?.key !== key) {
+    const lengths = [0];
+    for (const [i, point] of points.entries()) if (i) {
+      lengths.push(lengths[i-1] + Math.hypot(point[0] - points[i-1][0], point[1] - points[i-1][1]));
+    }
+    entryCurves.set(canvas, cache = {key, lengths});
+  }
+  const { lengths } = cache;
+  const distance = lengths.at(-1) * progress;
+  const end = lengths.findIndex(n => n > distance);
+  if (end <= 0) return {points, partial: 1};
+  const partial = (distance - lengths[end-1]) / (lengths[end] - lengths[end-1]);
+  const tip = points[end-1].map((p, i) => lerp(p, points[end][i], partial));
+  return {points: [...points.slice(0, end), tip], partial};
+}
+
 function strokePath(ctx, path, color, width) {
   if (!path.length) return;
   ctx.beginPath();
@@ -393,7 +416,7 @@ function plusGrid(amount, displayScale, emphasis = 0) {
   };
 }
 
-function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, amount, displayScale, narrow, gridEmphasis, section, timestamp, reducedMotion, cache) {
+function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, amount, displayScale, narrow, gridEmphasis, section, timestamp, reducedMotion, cache, entry) {
   ctx.save();
   if (mode === 'grid') {
     const { spacing, arm, lineWidth, heldWidth, heldAlpha } = plusGrid(amount, displayScale, gridEmphasis);
@@ -405,14 +428,18 @@ function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, 
     };
     const sliceDepth = section?.depth ?? null;
     const fill = section?.fill ?? 0;
-    const points = screenCloud(space, triangles, transform, width, height, spacing, grid, sliceDepth);
+    const gridPoints = () => screenCloud(space, triangles, transform, width, height, spacing, grid, sliceDepth);
+    const band = rgb => Math.min(5, Math.floor((rgb[0] + rgb[1] + rgb[2]) * 2));
+    const points = entry ? (cache.entryGrid ??= gridPoints().map(point => ({...point, band: band(point.rgb)}))) : gridPoints();
     const contours = section ? cache.dragContours ??= sliceContours(triangles, transform.project, sliceDepth) : [];
     const fullArm = spacing * 0.49;
     const fullWidth = spacing * 0.72;
     const fullRadius = Math.hypot(fullArm, fullWidth / 2);
     ctx.lineCap = 'butt';
     const pixelScale = ctx.getTransform().a;
-    for (const [index, { x, y, rgb, inSlice }] of points.entries()) {
+    for (const [index, { x, y, rgb, inSlice, band }] of points.entries()) {
+      const reveal = entry ? entry.markGroups[band] : 1;
+      if (reveal === 0) continue;
       const inside = section ? sliceMembership(cache, index, inSlice, timestamp, reducedMotion) : 0;
       const surface = fill * inside;
       const quiet = fill * (1 - inside) + (1 - fill) * Math.max(0, -gridEmphasis);
@@ -424,8 +451,8 @@ function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, 
         taper = Math.min(edge * edge * (3 - 2 * edge), Math.max(0, (distance - 7) / fullRadius));
       }
       const weight = heldWidth * normal + lineWidth * quiet + fullWidth * taper * surface;
-      const armLength = arm * (normal + 0.45 * quiet) + fullArm * taper * surface;
-      ctx.globalAlpha = heldAlpha * normal + 0.20 * quiet + 0.28 * surface;
+      const armLength = (arm * (normal + 0.45 * quiet) + fullArm * taper * surface) * (.40 + .60 * reveal);
+      ctx.globalAlpha = (heldAlpha * normal + 0.20 * quiet + 0.28 * surface) * reveal;
       if (armLength > 0 && weight > 0) strokePlus(ctx, x, y, armLength, weight, hex(rgb), pixelScale);
     }
     if (section?.rim > 0) {
@@ -439,16 +466,74 @@ function drawCloud(ctx, mode, space, triangles, transform, width, height, zoom, 
   } else {
     const radius = 0.65 - 0.15 * amount;
     for (const { x, y, color, opacity } of projectedCloud(space, transform.project)) {
-      ctx.globalAlpha = opacity * (1 - 0.18 * amount);
-      disc(ctx, x, y, radius, color);
+      const reveal = entry ? entry.markGroups[Math.round(clamp((opacity - .34) / .48) * 5)] : 1;
+      ctx.globalAlpha = opacity * (1 - 0.18 * amount) * reveal;
+      if (reveal) disc(ctx, x, y, radius * (.40 + .60 * reveal), color);
     }
   }
   ctx.restore();
 }
 
+// Calculate lengths around the existing rounded, offset contour, then use a
+// center-to-tip mask to reveal the exact raster stroke rather than redraw it.
+function roundedPerimeter(triangles, project, zoom, width, height) {
+  const hull = convexFootprint(triangles, project);
+  if (hull.length < 3) return [];
+  const radius = 16 * zoom / .85;
+  const center = [width / 2, height / 2];
+  const tau = 2 * Math.PI;
+  const points = hull.flatMap(([x, y], i) => {
+    const [px, py] = hull[(i + hull.length - 1) % hull.length];
+    const [nx, ny] = hull[(i + 1) % hull.length];
+    const start = Math.atan2(y - py, x - px) - Math.PI / 2;
+    const end = Math.atan2(ny - y, nx - x) - Math.PI / 2;
+    const sweep = (end - start + tau) % tau;
+    return Array.from({length: 13}, (_, n) => {
+      const a = start + sweep * n / 12;
+      const sx = x + radius * Math.cos(a), sy = y + radius * Math.sin(a);
+      return {x: sx, y: sy, angle: (Math.atan2(sy-center[1], sx-center[0]) + Math.PI / 2 + tau) % tau};
+    });
+  }).sort((a,b) => a.angle - b.angle);
+  const a = points.at(-1), b = points[0];
+  if (a.x !== b.x) {
+    const t = (center[0] - a.x) / (b.x - a.x);
+    if (t > 0 && t < 1) points.unshift({x: center[0], y: lerp(a.y, b.y, t), angle: 0});
+  }
+  points.push({...points[0], angle: points[0].angle + tau});
+  let length = 0;
+  return points.map((p,i) => {
+    if (i) length += Math.hypot(p.x-points[i-1].x, p.y-points[i-1].y);
+    return {angle: p.angle, length};
+  });
+}
+
+function traceSilhouette(layer, outline, width, height, dpi, zoom, perimeter, progress, opacity) {
+  if (!progress || !opacity || !outline) return;
+  const padding = (256 * zoom) / .85;
+  layer.save();
+  if (progress < 1) {
+    const x = width / 2, y = height / 2, radius = Math.hypot(width, height);
+    const north = -Math.PI / 2, tau = 2 * Math.PI;
+    const distance = (perimeter.at(-1)?.length ?? 0) * progress;
+    const end = perimeter.findIndex(p => p.length > distance);
+    const angle = end > 0 ? lerp(perimeter[end-1].angle, perimeter[end].angle,
+      (distance-perimeter[end-1].length) / (perimeter[end].length-perimeter[end-1].length)) : progress * tau;
+    layer.beginPath();
+    layer.moveTo(x, y);
+    layer.arc(x, y, radius, north + (perimeter[0]?.angle ?? 0), north + angle);
+    layer.closePath();
+    layer.clip();
+  }
+  layer.globalAlpha = opacity;
+  layer.drawImage(outline, -padding, -padding, outline.width / dpi, outline.height / dpi);
+  layer.restore();
+}
+
 function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { width, height, dpi }, miniature, amount) {
   const showSilhouette = scene.showSilhouette && amount < 1;
   const { cloudMode } = scene;
+  const entryTime = scene.presentation?.entryTime;
+  const entry = entryTime == null ? null : scene.presentation;
   if (!showSilhouette && !scene.showBoundary && cloudMode === 'off') return;
   const mainGrid = !miniature && cloudMode === 'grid';
   const gridEmphasis = mainGrid ? scene.gridEmphasis ?? 0 : 0;
@@ -476,6 +561,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
     scene.showBoundary,
     scene.boundaryWidth,
     scene.showContour,
+    Boolean(entry),
     scene.silhouetteShadow,
     Boolean(scene.silhouetteBackdrop),
     scene.clipCloud,
@@ -488,6 +574,8 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
     scene.presentation?.cubeConstruction?.channels,
   ].join('/');
   const viewChanged = space !== cache.space || key !== cache.key;
+  const entryChanged = entryTime !== cache.entryTime;
+  if (viewChanged || entryTime == null) cache.entryGrid = null;
   const depthChanged = sliceDepth !== cache.sliceDepth;
   const silhouetteChanged = viewChanged || cutDepth !== cache.cutDepth;
   // During high-density Lab motion, use a smaller buffer for the soft silhouette.
@@ -512,7 +600,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
     cache.dragContours = null;
     cache.dragOutline = null;
   }
-  if (refine || backdropChanged || cache.gridAnimating || fill !== cache.fill || viewChanged || depthChanged || cutDepth !== cache.cutDepth || rimEmphasis !== cache.rimEmphasis || gridEmphasis !== cache.gridEmphasis) {
+  if (refine || backdropChanged || entryChanged || cache.gridAnimating || fill !== cache.fill || viewChanged || depthChanged || cutDepth !== cache.cutDepth || rimEmphasis !== cache.rimEmphasis || gridEmphasis !== cache.gridEmphasis) {
     cache.gridAnimating = false;
     const image = cache.image;
     if (image.width !== canvas.width) image.width = canvas.width;
@@ -559,19 +647,27 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
           cutDepth,
           space === spaces.rgb || space === spaces.hsl,
           !scene.storySilhouette && scene.silhouetteShadow !== false,
-          scene.contourOpacity ?? contourOpacity,
+          entry ? 0 : (scene.contourOpacity ?? contourOpacity),
           shadowContext,
           scene.contourWidth,
         );
 
+        if (entry) cache.entryPerimeter = roundedPerimeter(triangles, transform.project, scene.silhouetteZoom ?? camera.zoom, width, height);
       }
+      layer.save();
+      if (entry) layer.globalAlpha = entry.silhouette;
       layer.drawImage(cache.silhouette, 0, 0, width, height);
+      layer.restore();
+      if (entry && scene.showContour !== false) {
+        traceSilhouette(layer, cache.outline, width, height, silhouetteDpi, scene.silhouetteZoom ?? camera.zoom, cache.entryPerimeter ?? [], entry.perimeter,
+          (scene.contourOpacity ?? contourOpacity) * (1 - amount) * entry.perimeterInk);
+      }
     }
     if (scene.showBoundary) {
       const color = miniature ? 'rgba(66,66,66,.16)' : 'rgba(227,227,227,.16)';
       for (const path of space.frame) strokePath(layer, path.map(transform.project), color, scene.boundaryWidth ?? 0.85);
     }
-    if (cloudMode !== 'off') {
+    if (cloudMode !== 'off' && (!entry || entry.markGroups[0] > 0)) {
       // Fade the footprint clip in with the surface, including marks straddling its edge.
       const softenClip = cutDepth !== null && mainGrid && fill > 0 && fill < 1;
       let gridLayer = layer;
@@ -601,7 +697,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
         section,
         scene.timestamp,
         scene.reducedMotion,
-        cache,
+        cache, entry,
       );
       gridLayer.restore();
       if (softenClip) {
@@ -624,6 +720,7 @@ function drawReferenceLayers(canvas, ctx, space, camera, scene, transform, { wid
       }
     }
     cache.space = space;
+    cache.entryTime = entryTime;
     cache.key = key;
     cache.gridEmphasis = gridEmphasis;
     cache.sliceDepth = sliceDepth;
@@ -997,6 +1094,22 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     ? [...allAxes.filter((_, index) => index !== 1 || showSaturation), hslSaturationReference(camera.yaw)]
     : allAxes;
   if (view?.cubeConstruction) axes = drawRgbConstruction(ctx, project, axes, view.cubeConstruction);
+  const entryTime = view?.entryTime;
+  if (entryTime != null && space === spaces.rgb) {
+    axes = axes.flatMap((axis, i) => {
+      const reveal = view.axisReveals[i];
+      if (!reveal) return [];
+      if (reveal === 1) return [axis];
+      const origin = axis.points[0].position;
+      return [{ ...axis, points: axis.points.map(({ position, color }) => ({
+        position: position.map((v, j) => lerp(origin[j], v, reveal)),
+        color: color.map(v => v * reveal),
+      })) }];
+    });
+  }
+  const labelAxes = entryTime == null ? axes : allAxes.map((axis, i) => ({
+    ...axis, labels: axis.labels.flatMap(label => view.axisLabels[i] ? [{...label, opacity: view.axisLabels[i]}] : []),
+  }));
   const hueAxis = space === spaces.hsl ? allAxes[0] : null;
   if (view?.axisMode === 'none') axes = [];
   if (view?.axisMode === 'hue') axes = [hueAxis];
@@ -1009,7 +1122,9 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     space === scene.drawingSpace
       ? (sample) => project(sample.position)
       : (sample) => toScreen(sample.rgb);
-  const curve = scene.path.map(projectSample);
+  const completeCurve = scene.path.map(projectSample);
+  const trace = entryTime == null ? null : traceEntryCurve(canvas, completeCurve, view.curve);
+  const curve = trace ? trace.points : completeCurve;
   const stops = scene.controls.map((rgb, i) => {
     // White and black still have a position on the mobile lightness rail.
     if (i === 0 && view?.touchAxis != null && view.guideCoords) return project(space.position(view.guideCoords));
@@ -1045,7 +1160,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     ctx.save();
     ctx.globalAlpha = 1 - amount;
     const obstacles = [
-      ...curve.map((point) => around(point, 5)),
+      ...completeCurve.map((point) => around(point, 5)),
       ...samples.map((point, i) => around(point, scene.hoverSwatch === i ? 14 : 6)),
       ...stops.flatMap((point, i) => build && !stopOpacity(i) ? [] : [around(point, 15 + heldGrowth(i))]),
       ...guides.map(({ x, y }) => around([x, y], 10)),
@@ -1067,11 +1182,13 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     if (labelOpacity > 0) {
       ctx.save();
       ctx.globalAlpha *= labelOpacity;
-      drawAxisLabels(ctx, axes, project, w, h, obstacles, scene.axisLabelReserved);
+      drawAxisLabels(ctx, labelAxes, project, w, h, obstacles, scene.axisLabelReserved);
       ctx.restore();
     }
     ctx.restore();
   }
+  ctx.save();
+  if (entryTime != null) ctx.globalAlpha *= view.curveOpacity;
   strokePath(
     ctx,
     curve,
@@ -1079,13 +1196,22 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
     9 - 5 * amount,
   );
   for (let i = 1; i < curve.length; i++) {
-    strokePath(ctx, [curve[i - 1], curve[i]], hex(scene.path[i].rgb), 5.8 - 3.5 * amount);
+    const a = scene.path[i - 1].rgb, b = scene.path[i].rgb;
+    const color = trace && i === curve.length - 1 && trace.partial < 1
+      ? hex(a.map((v, j) => lerp(v, b[j], trace.partial))) : hex(b);
+    strokePath(ctx, [curve[i - 1], curve[i]], color, 5.8 - 3.5 * amount);
   }
+  ctx.restore();
   ctx.save();
   ctx.globalAlpha *= axisOpacity;
   drawForegroundAxes(ctx, axes, project, curve, amount, hueAxis, scene.hueOpacity);
   ctx.restore();
+  ctx.save();
   for (let i = 0; i < scene.samples.length; i++) {
+    if (entryTime != null) {
+      ctx.globalAlpha = view.samples[i];
+      if (!ctx.globalAlpha) continue;
+    }
     const [x, y] = samples[i];
     const r = 4.2 - 1.6 * amount;
     disc(ctx, x, y, r + lerp(1, 0.55, amount), miniature ? '#ffffff' : '#eaeaea');
@@ -1098,6 +1224,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
       ctx.stroke();
     }
   }
+  ctx.restore();
   if (!miniature) {
     ctx.save();
     ctx.globalAlpha = 1 - amount;
@@ -1128,6 +1255,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
         ctx.strokeStyle = hover ? '#ffffff' : '#c3c3c3';
         ctx.stroke();
       }
+      if (entryTime != null && stopOpacity(i) < 1) ctx.filter = `blur(${2 * (1 - stopOpacity(i))}px)`;
       if (i === 0 || i === scene.controls.length - 1) {
         const scale = i === 0 ? view?.markerScale ?? 1 : 1;
         if (scale === 0) continue;
@@ -1177,6 +1305,7 @@ export function drawPlot(canvas, space, camera, scene, miniature = false, transi
         ctx.stroke();
         if (active || hover) disc(ctx, x, y, 2, '#343434');
       }
+      if (entryTime != null) ctx.filter = 'none';
       if (active && track && scene.heldAxis != null && !(i === 0 && view?.readout)) {
         ctx.font = '600 11px ui-monospace, monospace';
         const label = space.channels[scene.heldAxis].name;

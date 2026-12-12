@@ -86,7 +86,7 @@ html[data-guided] .palette :is(.section-head, .weight-control) { display: none; 
 #release-cursor {
   position: absolute;
   right: 16px;
-  bottom: calc(100% - 8px);
+  bottom: calc(100% - 8px + var(--space-next-gap, 0px));
   display: flex;
   align-items: center;
   gap: 6px;
@@ -255,8 +255,9 @@ html[data-guided] #plot { filter: var(--question-blur, none); }
   .essay-frame { padding: 55dvh 18px 18px; align-items: flex-start; }
   .essay-frame > div { width: min(100%, 420px); }
   #essay h2 { font-size: clamp(21px, 5.8vw, 29px); }
-  #essay p { font-size: 14px; line-height: 1.4; margin-top: 7px; }
-  #essay .essay-frame a { margin-top: 9px; }
+  #essay .essay-frame p { font-size: 16px; line-height: 1.4; margin-top: 7px; text-wrap: pretty; }
+  #essay .essay-frame a { margin-top: 12px; }
+  #essay #hypothesis .essay-frame p { margin-top: 12px; }
 }
 
 @media (max-width: 1000px) {
@@ -668,11 +669,13 @@ html[data-story-third] #swatches::after {
   }
   #essay-scroll[data-touch-story] section:not(#hypothesis) .essay-frame > div { width: 41vw; }
   #essay h2 { font-size: clamp(19px, 3vw, 27px); }
-  #essay p { font-size: 13px; line-height: 1.38; margin-top: 7px; }
-  #essay .essay-frame a, #essay .finish-action { margin-top: 10px; }
+  #essay .essay-frame p { font-size: 16px; line-height: 1.4; margin-top: 7px; text-wrap: pretty; }
+  #essay .essay-frame a { margin-top: 12px; }
+  #essay .finish-action { margin-top: 10px; }
   #essay .pair-studies { width: min(40vw, 74vh); margin-top: 9px; }
   #hypothesis .essay-frame { padding-bottom: 108px; }
   #hypothesis .essay-frame h2 { font-size: clamp(24px, 4vw, 38px); }
+  #essay #hypothesis .essay-frame p { max-width: 52ch; margin-top: 10px; }
   #welcome-title { font-size: min(5vw, 9vh); max-width: 18ch; }
   #welcome-story { left: 16px; bottom: 6px; }
   #essay .story-shortcuts { left: auto; right: max(18px, env(safe-area-inset-right)); bottom: 6px; transform: none; }
@@ -694,7 +697,7 @@ html[data-story-third] #swatches::after {
   }
   html[data-story-exit] .linked { left: 24%; top: max(52px, calc(50% - 118px)); }
   html[data-guided] .story-touch-controls .swatch { height: 42px; }
-  html[data-guided] .story-touch-controls .swatch .value { font-size: 9px; }
+  html[data-guided] .story-touch-controls .swatch .value { font-size: 10px; }
 }
 
 @media (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 760px) {
@@ -717,5 +720,59 @@ html[data-story-third] #swatches::after {
   #essay-scroll[data-touch-story] :is(#linear, #path, #handles, #routes, #rgb) .essay-frame { padding-top: 46dvh; }
   #essay-scroll[data-touch-story] #hypothesis .essay-frame { padding-bottom: 136px; }
   #essay-scroll[data-touch-story] #hypothesis h2 { font-size: 26px; }
-  #essay-scroll[data-touch-story] #routes p { font-size: 13px; }
+  #essay-scroll[data-touch-story] #routes p { font-size: 16px; }
 }
+
+/* The centered hypothesis copy has to clear the fixed landscape swatches. */
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 360px) and (max-width: 1024px) {
+  #essay .essay-frame p { line-height: 1.4; }
+  #hypothesis .essay-frame { padding-bottom: 136px; }
+}
+
+
+
+.entry-outgoing { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 8; }
+html[data-astra-entry] .linked {
+  opacity: var(--astra-tools, 0);
+  translate: calc(-8px * (1 - var(--astra-tools, 0))) 0;
+  filter: blur(calc(3px * (1 - var(--astra-tools, 0))));
+}
+html[data-astra-entry] .palette-actions {
+  opacity: var(--astra-tools, 0);
+  translate: calc(8px * (1 - var(--astra-tools, 0))) 0;
+  filter: blur(calc(3px * (1 - var(--astra-tools, 0))));
+}
+html[data-astra-entry] #swatches {
+  opacity: var(--astra-swatches, 0);
+  translate: 0 calc(8px * (1 - var(--astra-swatches, 0)));
+  filter: blur(calc(3px * (1 - var(--astra-swatches, 0))));
+}
+html[data-astra-entry] .palette :is(.section-head, .weight-control, .palette-controls) {
+  opacity: var(--astra-palette, 0);
+  translate: 0 calc(8px * (1 - var(--astra-palette, 0)));
+  filter: blur(calc(3px * (1 - var(--astra-palette, 0))));
+}
+html[data-astra-entry] .stage-foot {
+  opacity: var(--astra-hints, 0);
+  translate: 0 calc(-6px * (1 - var(--astra-hints, 0)));
+  filter: blur(calc(3px * (1 - var(--astra-hints, 0))));
+}
+html[data-astra-entry] .palette .weight-control {
+  opacity: calc(.5 * var(--astra-palette, 0));
+  transition: none;
+}
+@media (max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1024px) and (max-height: 540px) {
+  html[data-astra-entry] .linked { translate: 0 calc(-7px * (1 - var(--astra-tools, 0))); }
+  html[data-astra-entry] .palette-actions { translate: calc(7px * (1 - var(--astra-tools, 0))) 0; }
+  html[data-astra-entry] :is(.linked, .palette-actions) { filter: blur(calc(1.5px * (1 - var(--astra-tools, 0)))); }
+  html[data-astra-entry] #swatches {
+    translate: 0 calc(7px * (1 - var(--astra-swatches, 0)));
+    filter: blur(calc(1.5px * (1 - var(--astra-swatches, 0))));
+  }
+  html[data-astra-entry] .palette :is(.section-head, .weight-control, .palette-controls) {
+    translate: 0 calc(6px * (1 - var(--astra-palette, 0)));
+    filter: blur(calc(1.5px * (1 - var(--astra-palette, 0))));
+  }
+  html[data-astra-entry] .stage-foot { filter: blur(calc(1.5px * (1 - var(--astra-hints, 0)))); }
+}
+html[data-astra-entry] :is(main, .palette-actions) { pointer-events: none; }

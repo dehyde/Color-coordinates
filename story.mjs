@@ -1,3 +1,4 @@
+import { captureEntry } from './playground-entry.mjs';
 // Scroll supplies temporary presentation values to the studio's existing renderer.
 import { channelGuides, channelTrack, clamp, editableColor, fromHex, hex, isEditablePosition, lerp, positionOf, spaces, trackValueAt } from './model.mjs?v=no-hue-badge';
 import { guideAt } from './plot.mjs?v=touch-rails';
@@ -6,7 +7,7 @@ import { createStoryCursor } from './story-cursor.mjs?v=continuous-cursor';
 import { plotCursor, trackCursor } from './interaction-cursor.mjs';
 
 import { bindStoryFinish } from './story-finish.mjs?v=mobile-pull';
-import { blendMobileView, bindChapterSwipes, createMobileStoryMotion, routeFrame } from './story-mobile-motion.mjs?v=direct-poses';
+import { blendMobileView, bindChapterSwipes, chapterDurations, createMobileStoryMotion, routeFrame } from './story-mobile-motion.mjs?v=direct-poses';
 
 export const mobileLayout = matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse) and (max-width: 1024px) and (max-height: 540px)');
 const touchInput = matchMedia('(hover: none) and (pointer: coarse)');
@@ -224,8 +225,10 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
   const holdDuration = 800;
   let holdSource;
   let holdTimer;
+  let spaceDownAt;
+  let spaceForFinish = false;
   skip.style.setProperty('--skip-hold-duration', holdDuration + 'ms');
-  const setSkipLabel = () => skip.setAttribute('aria-label', touchInput.matches ? 'Open the playground' : 'Hold Space to skip to playground');
+  const setSkipLabel = () => skip.setAttribute('aria-label', touchInput.matches ? 'Open the playground' : 'Hold Space to skip to the playground');
   setSkipLabel();
   touchInput.addEventListener('change', setSkipLabel, options);
   main.inert = true;
@@ -234,7 +237,7 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
   panel.style.setProperty('--mark-ink', hex(controls[3]));
   panel.hidden = false;
 
-  function enter(direct, openingControls) {
+  function enter(direct, openingControls, outgoing = null) {
     cancelSkip();
     cancelAnimationFrame(exitFrame);
     if (root.hasAttribute('data-story-exit')) {
@@ -244,6 +247,7 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
     delete root.dataset.storyExit;
     delete root.dataset.storyRgbChapter;
     delete root.dataset.storyPair;
+    delete root.dataset.storyRoutes;
     delete root.dataset.storyThird;
     root.style.removeProperty('--third-presence');
     root.style.removeProperty('--story-pair-frame');
@@ -263,19 +267,143 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
     const visiblePalette = swipeSource && view.showPair === 1 ? view : null;
     const finishedControls = previousChapter >= chapterIndices.get('routes') ? activeControls : [pair[0], ...targets, pair[1]];
     finish(direct, openingControls ?? visiblePalette?.controls ?? finishedControls, [...(visiblePalette?.freeHandles ?? freeHandles)],
-      Boolean(openingControls) || editedPair || customHandles.size > 0, view?.camera, Boolean(openingControls));
-    document.querySelector('#plot').focus({ preventScroll: true });
+      Boolean(openingControls) || editedPair || customHandles.size > 0, view?.camera, Boolean(openingControls), outgoing);
+    if (!outgoing) document.querySelector('#plot').focus({ preventScroll: true });
   }
 
   function skipToPlayground(openingControls) {
-    enter(true, openingControls);
+    if (panel.hidden || exitFrame) return;
+    enter(true, openingControls, captureEntry());
   }
 
   function cancelSkip(source) {
     if (source !== undefined && holdSource !== source) return;
     clearTimeout(holdTimer);
     holdSource = undefined;
+    spaceDownAt = undefined;
+    spaceForFinish = false;
     delete skip.dataset.holding;
+  }
+
+  let keyboardChapter;
+  let keyboardSettle;
+  let keyboardSnapSuspended;
+  function restoreKeyboardSnap() {
+    if (!keyboardSnapSuspended) return;
+    keyboardSnapSuspended = false;
+    scroll.style.removeProperty('scroll-snap-type');
+  }
+  function cancelKeyboardSettle() {
+    if (keyboardSettle !== undefined) cancelAnimationFrame(keyboardSettle);
+    keyboardSettle = undefined;
+    restoreKeyboardSnap();
+  }
+  function clearKeyboardChapter() { keyboardChapter = undefined; cancelKeyboardSettle(); }
+
+  // Keyboard advances cover the same ground a touch reader covers by
+  // swiping, with the same logic: a chapter's demonstration plays on the
+  // mobile auto-play clock instead of running at browser smooth-scroll
+  // speed, and travel without a demonstration settles exactly like a swipe.
+  // The routes comparison loops on touch until the reader swipes away, so
+  // it has no chapterDurations entry. Its demonstration shows exactly two
+  // route steps; touch plays one step per 1150ms routeFrame period, and the
+  // second step completes at beat .73, so the clock is 2 * 1150 / .73.
+  const keyboardDemoClocks = { routes: 3150 };
+  function chapterDemoPace(position) {
+    for (const chapter of chapters) {
+      if (position < chapter.offsetTop || position >= chapter.offsetTop + chapter.offsetHeight) continue;
+      const clock = chapterDurations[chapter.id] ?? keyboardDemoClocks[chapter.id];
+      if (!clock) break;
+      const frame = chapter.firstElementChild.offsetHeight;
+      const demoStart = chapter.offsetTop + Math.max(0, frame - scroll.clientHeight);
+      const demoEnd = demoStart + Math.max(0, chapter.offsetHeight - frame);
+      if (position >= demoStart && position < demoEnd) return Math.max(1, demoEnd - demoStart) / clock;
+      break;
+    }
+    return null;
+  }
+  function travelHasDemo(from, to) {
+    const low = Math.min(from, to), high = Math.max(from, to);
+    const step = Math.max(1, (high - low) / 32);
+    for (let position = low; position < high; position += step) {
+      if (chapterDemoPace(position + step / 2)) return true;
+    }
+    return false;
+  }
+  function settleChapter(top) {
+    cancelKeyboardSettle();
+    const start = scroll.scrollTop;
+    const direction = Math.sign(top - start);
+    const distance = Math.abs(top - start);
+    if (!direction || distance < 2) return;
+    if (motion.matches) { scroll.scrollTop = top; return; }
+    const began = performance.now();
+    // Fractional positions only survive with snapping suspended, exactly
+    // like the swipe release in bindChapterSwipes.
+    scroll.style.scrollSnapType = 'none';
+    keyboardSnapSuspended = true;
+    const finish = () => {
+      scroll.scrollTop = top;
+      keyboardSettle = undefined;
+      restoreKeyboardSnap();
+    };
+    if (!travelHasDemo(start, top)) {
+      // The swipe settle from bindChapterSwipes, unchanged.
+      const duration = Math.min(340, 150 + distance * .26);
+      (function advance(now) {
+        const t = clamp((now - began) / duration, 0, 1);
+        scroll.scrollTop = start + direction * distance * (1 - (1 - t) ** 3);
+        if (t < 1) keyboardSettle = requestAnimationFrame(advance);
+        else finish();
+      })(began);
+      return;
+    }
+    const swipePace = 1 / .26;
+    let position = start;
+    let last = began;
+    (function advance(now) {
+      const dt = Math.min(64, Math.max(0, now - last));
+      last = now;
+      position += direction * (chapterDemoPace(position) ?? swipePace) * dt;
+      if ((direction > 0 && position >= top) || (direction < 0 && position <= top)) {
+        finish();
+        return;
+      }
+      scroll.scrollTop = position;
+      keyboardSettle = requestAnimationFrame(advance);
+    })(began);
+  }
+  function advanceChapter(direction) {
+    const top = scroll.scrollTop;
+    const nextIndex = chapters.findIndex(chapter => !reachedChapter(top + 1, chapter.offsetTop));
+    const current = keyboardChapter ?? (nextIndex < 0 ? chapters.length - 1 : Math.max(0, nextIndex - 1));
+    const target = chapters[current + direction];
+    if (!target) return;
+    keyboardChapter = current + direction;
+    settleChapter(target.offsetTop);
+  }
+  // A chapter ends one viewport before the next chapter starts: its
+  // demonstration has just completed and the next chapter is still out of
+  // view. Space plays to that line. From inside a chapter the rest of the
+  // chapter animates without switching; from a chapter's end the next
+  // chapter enters and plays through to its own end.
+  const chapterEnd = chapter => Math.min(
+    chapter.offsetTop + chapter.offsetHeight - scroll.clientHeight,
+    scroll.scrollHeight - scroll.clientHeight);
+  function playThroughChapter() {
+    const top = scroll.scrollTop;
+    const target = chapters.find(chapter => chapterEnd(chapter) > top + 2);
+    if (!target) return;
+    keyboardChapter = chapterIndices.get(target.id) + 1;
+    settleChapter(chapterEnd(target));
+  }
+  // Each programmatic settle frame is its own instant scroll and fires
+  // scrollend immediately; only an idle scroller clears keyboard state.
+  scroll.addEventListener('scrollend', () => {
+    if (keyboardSettle === undefined) clearKeyboardChapter();
+  }, options);
+  for (const name of ['wheel', 'pointerdown', 'focusin']) {
+    window.addEventListener(name, clearKeyboardChapter, { ...options, capture: true, passive: true });
   }
 
   function startSkip(source) {
@@ -499,6 +627,7 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
       opacity: 1 - endpointReveal,
     } : null;
     root.toggleAttribute('data-story-pair', chapter.id === 'pair');
+    root.toggleAttribute('data-story-routes', chapter.id === 'routes');
     skip.inert = finalChapter && !mobileLayout.matches;
     skip.parentElement.hidden = finalChapter && !mobileLayout.matches;
     const finalIndex = chapterIndices.get('studio');
@@ -1036,6 +1165,9 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
     takeControl();
     redraw();
   }, { ...options, capture: true });
+  const storyFinishBusy = () => panel.hidden || panel.inert || Boolean(exitFrame || dragging?.hit);
+  const canPlayWithSpace = () => !storyFinishBusy() && keyboardSettle === undefined &&
+    reachedChapter(scroll.scrollTop, chapters[chapterIndices.get('studio')].offsetTop);
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       cancelSkip();
@@ -1046,17 +1178,46 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
       }
       return;
     }
-    if (event.key !== ' ' && event.code !== 'Space') return;
-    if (skip.hasAttribute('data-open') || skip.inert || panel.hidden || event.isComposing || event.metaKey || event.ctrlKey || event.altKey ||
-        event.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    if (event.key !== ' ' && event.code !== 'Space') {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Tab'].includes(event.key)) clearKeyboardChapter();
+      return;
+    }
+    if (skip.hasAttribute('data-open') || panel.hidden || event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey ||
+        event.target.closest?.('button, summary, input, select, textarea, [contenteditable], [role=button]')) return;
+    if (event.shiftKey) {
+      event.preventDefault();
+      if (!event.repeat) advanceChapter(-1);
+      return;
+    }
+    const atFinish = canPlayWithSpace();
+    if (skip.inert && !atFinish) return;
     event.preventDefault();
-    if (!event.repeat) startSkip('space');
+    if (!event.repeat && (holdSource === undefined || holdSource === 'space')) {
+      spaceDownAt = performance.now();
+      spaceForFinish = atFinish;
+      if (!skip.inert) startSkip('space');
+    }
   }, options);
   window.addEventListener('keyup', event => {
-    if (event.key === ' ' || event.code === 'Space') cancelSkip('space');
+    if (event.key !== ' ' && event.code !== 'Space') return;
+    const pressed = spaceDownAt !== undefined;
+    const tap = pressed && performance.now() - spaceDownAt < holdDuration;
+    // The desktop finale has no skip hold. There Space releases like a focused button.
+    const play = pressed && (tap || skip.inert) && spaceForFinish && !event.defaultPrevented && !event.shiftKey &&
+      !event.ctrlKey && !event.metaKey && !event.altKey && canPlayWithSpace();
+    const next = tap && !spaceForFinish && holdSource === 'space';
+    // A broad cancel would also release pointer holds, which are independent.
+    cancelSkip('space');
+    spaceDownAt = undefined;
+    spaceForFinish = false;
+    if (play) {
+      event.preventDefault();
+      finishStory();
+    } else if (next) playThroughChapter();
   }, options);
   function interruptInput() {
     cancelSkip();
+    cancelKeyboardSettle();
     if (dragging) cancelDrag();
   }
   window.addEventListener('blur', interruptInput, options);
@@ -1112,8 +1273,7 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
     }
     exitFrame = requestAnimationFrame(advance);
   }
-  bindStoryFinish(scroll, document.querySelector('#finish-story'), holdDuration, finishStory,
-    () => panel.hidden || panel.inert || Boolean(exitFrame || dragging?.hit), events.signal);
+  bindStoryFinish(scroll, document.querySelector('#finish-story'), holdDuration, finishStory, storyFinishBusy, events.signal);
   scroll.addEventListener('click', event => {
     const link = event.target.closest('a[href^="#"]');
     const chapter = link && chapters[chapterIndices.get(link.hash.slice(1))];

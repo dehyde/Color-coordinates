@@ -8,6 +8,9 @@ const duration = {
   'rgb-blue': 2000, 'rgb-pair': 1800,
 };
 const repeats = new Set(['pair', 'third']);
+
+// The keyboard chapter advance reuses this clock (see story.mjs).
+export const chapterDurations = duration;
 const unit = n => Math.max(0, Math.min(1, n));
 
 export function createMobileStoryMotion(ids) {

@@ -11,14 +11,15 @@
     <meta property="og:title" content="color coordinates.XYZ">
     <meta property="og:site_name" content="color coordinates.XYZ">
     <meta property="og:description" content="What makes colors work together? Follow a curve through color space, then bend it to make a palette of your own.">
-    <meta property="og:image" content="https://colorcoordinates.xyz/social-preview.jpg">
+    <meta property="og:image" content="https://colorcoordinates.xyz/social-preview.jpg?v=averia-700">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Color Coordinates in large type beside a close-up of a pink-to-blue curve on a dark grid.">
+    <meta property="og:image:alt" content="Color Coordinates.XYZ, captioned Color Space Experiment, beside a pink-to-blue curve on a dark grid.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="color coordinates.XYZ">
     <meta name="twitter:description" content="What makes colors work together? Follow a curve through color space, then bend it to make a palette of your own.">
-    <meta name="twitter:image" content="https://colorcoordinates.xyz/social-preview.jpg">
+    <meta name="twitter:image" content="https://colorcoordinates.xyz/social-preview.jpg?v=averia-700">
+    <meta name="twitter:image:alt" content="Color Coordinates.XYZ, captioned Color Space Experiment, beside a pink-to-blue curve on a dark grid.">
     <title>Color Coordinates</title>
     <script>
       const view = new URLSearchParams(location.search).get('view');
@@ -27,11 +28,23 @@
         document.documentElement.dataset.guided = '';
       }
     </script>
-    <link rel="stylesheet" href="story.css?v=welcome-overflow">
+    <link rel="preload" href="./fonts/nunito-sans-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./fonts/averia-serif-libre-400.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      if (view === 'home') {
+        const italic = document.createElement('link');
+        Object.assign(italic, {
+          rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous',
+          href: './fonts/averia-serif-libre-300-italic.woff2',
+        });
+        document.head.append(italic);
+      }
+    </script>
+    <link rel="stylesheet" href="story.css?v=astra-entry-2">
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-    <link rel="stylesheet" href="studio.css?v=toast-layer" />
+    <link rel="stylesheet" href="studio.css?v=feedback-review" />
   </head>
   <body>
     <header class="top">
@@ -176,7 +189,7 @@
       <div id="story-scroll-reminder" aria-hidden="true"><span class="scroll-icon"><svg class="swipe-hand" viewBox="0 0 24 30" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="swipe-contact" cx="10" cy="6.8" r="3.5"/><path class="swipe-finger" d="M8.5 14V6.8a1.5 1.5 0 0 1 3 0v6.1-1.3a1.4 1.4 0 0 1 2.8 0v1.3-.7a1.4 1.4 0 0 1 2.8 0v1.3-.3a1.4 1.4 0 0 1 2.8 0v4.7c0 3.4-1.3 5.3-3 7.1l-.2 2H9.5l-.2-2-4.2-5.1a1.6 1.6 0 0 1 2.4-2.1l1 1.1z"/></svg></span><span class="scroll-copy">Scroll to continue</span><span class="swipe-copy">Swipe to continue</span></div>
       <div class="story-shortcuts">
         <span id="release-cursor"><kbd>Esc</kbd> to regain mouse control</span>
-        <button id="skip-essay" type="button" aria-label="Hold Space to skip to playground">
+        <button id="skip-essay" type="button" aria-label="Hold Space to skip to the playground">
           <span class="play-symbol" aria-hidden="true">
             <canvas id="play-cube"></canvas>
             <span class="hold-prefix"><span class="keyboard-hold">Hold <kbd>Space</kbd></span></span>
@@ -341,6 +354,6 @@
       </form>
     </dialog>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=toast-layer"></script>
+    <script type="module" src="studio.mjs?v=astra-entry-2"></script>
   </body>
 </html>

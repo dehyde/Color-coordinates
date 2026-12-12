@@ -1,3 +1,4 @@
+import { animateEntry, entryScene } from './playground-entry.mjs';
 import { startShareGlow } from './share-glow.mjs?v=image-preview';
 import { createPaletteMark } from './palette-mark.mjs?v=tab-icon';
 import { noticeEnterDuration, setNoticeText, updateNotice } from './notice-motion.mjs';
@@ -18,10 +19,10 @@ import {
   trackValueAt,
 } from './model.mjs?v=no-hue-badge';
 import { homeCamera, moveProjectedPoint, orbit, setEndpointSlice } from './camera.mjs?v=curve-routes';
-import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=palette-clearance';
+import { axisFocusStrength, channelDragGridEmphasis, drawPlot, endpointGrowth, guideAt } from './plot.mjs?v=astra-entry-2';
 
 import { heroCurvePoints, prefixControls } from './hero-curve.mjs?v=first-morph';
-import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=story-wheel2';
+import { mobileLayout, reachedChapter, reveal, startEssay } from './story.mjs?v=astra-entry-2';
 import { plotCursor, trackCursor } from './interaction-cursor.mjs';
 import { createEndpointEditor } from './endpoint-editor.mjs?v=notice-motion';
 
@@ -139,6 +140,7 @@ let endpointStarted = 0;
 let presentation = null;
 let story;
 let closeStoryEntrance;
+let entryTime = null;
 
 const isEndpoint = (index) => index === 0 || index === state.controls.length - 1;
 
@@ -336,6 +338,10 @@ function paint(timestamp = performance.now()) {
       };
     }
   }
+  if (entryTime !== null) {
+    scene.presentation = entryScene(entryTime, paletteSamples.length);
+    scene.showBoundary = false;
+  }
   layout = drawPlot(canvas, spaces[state.key], viewCamera, scene);
   if (presentation) {
     story?.positionPlot(layout);
@@ -347,7 +353,7 @@ function paint(timestamp = performance.now()) {
       swatch.style.setProperty('--third-value', '"' + color + '"');
     }
   }
-  if (!mobileLayout.matches && (!presentation || presentation.unlock > 0)) {
+  if (entryTime === null && !mobileLayout.matches && (!presentation || presentation.unlock > 0)) {
     for (const [key, mini] of miniatures) {
       if (key !== state.key)
         drawPlot(mini.canvas, spaces[key], { ...camera, zoom: 1 }, scene, true);
@@ -1237,7 +1243,7 @@ function beginStory(chapterHash) {
       updatePalette();
     }
     schedule();
-  }, (direct, controls, freeHandles, editedPair, storyCamera, fromHero) => {
+  }, (direct, controls, freeHandles, editedPair, storyCamera, fromHero, outgoing) => {
     closeStoryEntrance?.();
     presentation = null;
     story = undefined;
@@ -1250,7 +1256,21 @@ function beginStory(chapterHash) {
     camera.roll = 0;
     updatePalette();
     savePlayground();
-    schedule();
+    if (outgoing) {
+      const kit = { ...state, drawingSpace: spaces[state.drawIn], path: curveSamples, samples: paletteSamples };
+      if (!mobileLayout.matches) for (const [key, mini] of miniatures) {
+        if (key !== state.key) drawPlot(mini.canvas, spaces[key], { ...camera, zoom: 1 }, kit, true);
+      }
+      animateEntry(outgoing, canvas, ms => {
+        entryTime = ms;
+        cancelAnimationFrame(frame);
+        paint();
+      }, () => {
+        entryTime = null;
+        cancelAnimationFrame(frame);
+        paint();
+      });
+    } else schedule();
   }, chapterHash, selectPoint);
 }
 if (guided) beginStory(opensWithChoices ? '' : location.hash);
@@ -1294,7 +1314,7 @@ function openStoryEntrance() {
   const chapters = [...scroll.querySelectorAll(':scope > section')];
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  let miniLayout, pendingEntry = 0, idleFrame = 0, lastTick = 0, heroElapsed = 0;
+  let pendingEntry = 0, idleFrame = 0, lastTick = 0, heroElapsed = 0;
   let focusOnArrival = false, atStory = false;
   const translateAndScale = (x, y, scale = 1) => 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
 
@@ -1317,7 +1337,7 @@ function openStoryEntrance() {
     const path = samplePaletteCurve(stops, hsl, length ? 97 : 2);
     cubeScene.controls = stops;
     cubeScene.path = path;
-    miniLayout = drawPlot(mini, spaces.rgb, cubeCamera, cubeScene, false, .82);
+    drawPlot(mini, spaces.rgb, cubeCamera, cubeScene, false, .82);
     const heroSamples = length ? path.filter((_, index) => index % 24 === 0) : [path[0]];
     drawPaletteMark((length ? heroSamples : paletteSamples).map(sample => hex(sample.rgb)));
     const handleScale = reveal(length, 0, .22);
@@ -1440,66 +1460,7 @@ function openStoryEntrance() {
   closeStoryEntrance = cleanupEntrance;
 
   function openPlayground() {
-    if (!skip.hasAttribute('data-open')) return;
-    if (!miniLayout || motion.matches) {
-      story.skipToPlayground(cubeScene.controls);
-      return;
-    }
-    const miniature = mini.getBoundingClientRect();
-    const projected = miniLayout.transform.project([0, 0, 0]);
-    const miniatureScale = miniature.width / mini.clientWidth;
-    root.dataset.opening = '';
-    document.body.append(welcome);
-    story.skipToPlayground(cubeScene.controls);
-    welcome.hidden = false;
-    welcome.inert = true;
-    cancelAnimationFrame(frame);
-    paint();
-    const rect = canvas.getBoundingClientRect();
-    const center = layout.transform.project([0, 0, 0]);
-    const radius = transform => {
-      const [x, y] = transform.project([0, 0, 0]);
-      const [px, py] = transform.project([1, 0, 0]);
-      return Math.hypot(px - x, py - y);
-    };
-    const scale = miniatureScale * radius(miniLayout.transform) / radius(layout.transform);
-    const x = miniature.left + projected[0] * miniatureScale - rect.left - center[0];
-    const y = miniature.top + projected[1] * miniatureScale - rect.top - center[1];
-    canvas.style.transformOrigin = center[0] + 'px ' + center[1] + 'px';
-    const editorControls = [document.querySelector('main'), paletteActions];
-    for (const element of editorControls) element.inert = true;
-    const start = performance.now();
-    const duration = 680;
-    function advance(now) {
-      const progress = motion.matches ? 1 : clamp((now - start) / duration);
-      const revealControls = reveal(progress, .35, .95);
-      const travel = 1 - reveal(progress, 0, .9);
-      const displayScale = lerp(1, scale, travel);
-      drawPlot(canvas, spaces.rgb, { ...camera, zoom: camera.zoom * spaceZoom.rgb * mobileSpaceScale('rgb') }, {
-        ...state, displayScale, drawingSpace: spaces[state.drawIn], path: curveSamples, samples: paletteSamples,
-        showBoundary: progress < 1, boundaryWidth: lerp(2.1, .85, progress),
-        cloudMode: state.cloudMode,
-        showSilhouette: state.showSilhouette,
-        presentation: { ...quiet, referenceOpacity: revealControls, axisOpacity: revealControls, markerOpacity: revealControls, pair: revealControls, handles: revealControls, labelOpacity: revealControls },
-      });
-      canvas.style.transform = translateAndScale(x * travel, y * travel, displayScale);
-      welcome.style.opacity = 1 - reveal(progress, 0, .5);
-      root.style.setProperty('--entry-arrival', reveal(progress, .68, 1));
-      if (progress < 1) {
-        requestAnimationFrame(advance);
-        return;
-      }
-      welcome.hidden = true;
-      welcome.style.opacity = '';
-      scroll.querySelector('.essay-opening-position').append(welcome);
-      canvas.style.transform = canvas.style.transformOrigin = '';
-      root.style.removeProperty('--entry-arrival');
-      delete root.dataset.opening;
-      for (const element of editorControls) element.inert = false;
-      schedule();
-      canvas.focus({ preventScroll: true });
-    }
-    advance(start);
+    if (skip.hasAttribute('data-open')) story.skipToPlayground(cubeScene.controls);
   }
 
   document.addEventListener('visibilitychange', () => {
