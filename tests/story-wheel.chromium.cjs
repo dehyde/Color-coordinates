@@ -98,3 +98,28 @@ test('the story cylinder reuses a viewport-sized contour as zoom changes', async
     assert.deepEqual(contours[0], Array(7).fill([1282, 962]));
   });
 });
+
+test('fast wheel arrival keeps the marker in place while the cursor catches up', async () => {
+  await withStory(async (page, top, wheel) => {
+    const end = await page.locator('#lightness').evaluate(el => {
+      const ctx = document.querySelector('#plot').getContext('2d');
+      const arc = ctx.arc.bind(ctx);
+      ctx.arc = (x, y, radius, ...args) => {
+        if (radius === 8.5) window.marker = [x, y];
+        arc(x, y, radius, ...args);
+      };
+      el.parentElement.scrollTop = document.querySelector('#saturation').offsetTop;
+      return el.offsetTop;
+    });
+    await page.mouse.move(320, 650);
+    await wheel(end - 2 - await top(), 1);
+    assert.equal(await top(), end - 2);
+    const before = await page.evaluate(() => window.marker);
+    await page.evaluate(() => { window.marker = null; });
+    await wheel(4, 1);
+    assert.equal(await top(), end + 2);
+    const after = await page.evaluate(() => window.marker);
+    assert.ok(before && after);
+    assert.deepEqual(before, after);
+  });
+});

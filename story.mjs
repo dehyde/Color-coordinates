@@ -592,7 +592,9 @@ export function startEssay(controls, present, finish, chapterHash, selectPoint) 
     const lift = dragAmount('lightness');
     const rise = Math.sin(2 * Math.PI * lift);
     const sideView = motion.matches ? 0 : reveal(lift, 0, .24) * (1 - reveal(lift, .74, 1));
-    const coords = [lerp(named.hue + hueTurn * 360, hue + 360, depth), 100 * (1 - inward) + sat * depth, 50 + rise * 28 + (light - 50) * depth];
+    // A fast wheel can leave the cursor drag unfinished. Blend from its
+    // remaining saturation so the fully open pose already matches Lightness.
+    const coords = [lerp(named.hue + hueTurn * 360, hue + 360, depth), lerp(100 * (1 - inward), sat, depth), 50 + rise * 28 + (light - 50) * depth];
     const single = spaces.hsl.color(coords);
     const marker = single.map((v, i) => lerp(v, pair[0][i], showPair));
     let readout = naming ? named.name

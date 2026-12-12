@@ -230,10 +230,15 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
   const maskContext = mask.getContext('2d');
   maskContext.setTransform(shadowScale, 0, 0, shadowScale, padding * shadowScale, padding * shadowScale);
   maskContext.clearRect(-padding, -padding, mask.width / shadowScale, mask.height / shadowScale);
+  let bounds;
   let path = new Path2D();
   if (convex && cutDepth === null) {
     const hull = convexFootprint(triangles, project);
     if (hull.length >= 3) {
+      if (viewportOutline && drawShadow) {
+        const xs = hull.map(p => p[0]), ys = hull.map(p => p[1]);
+        bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
       path.moveTo(hull[0][0], hull[0][1]);
       for (const [x, y] of hull.slice(1)) path.lineTo(x, y);
       path.closePath();
@@ -324,6 +329,13 @@ export function drawSilhouette(ctx, mask, outline, triangles, project, width, he
 
   ctx.save();
   ctx.globalAlpha = outlineOpacity * visibility;
+  if (bounds) {
+    const [left, top, right, bottom] = bounds;
+    const pad = contourOffset + outlineWidth + 2;
+    const clip = new Path2D();
+    clip.rect(left - pad, top - pad, right - left + 2 * pad, bottom - top + 2 * pad);
+    ctx.clip(clip);
+  }
   ctx.drawImage(outline, -inset, -inset, outline.width / dpi, outline.height / dpi);
   ctx.restore();
   return path;
