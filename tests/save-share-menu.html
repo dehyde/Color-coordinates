@@ -51,29 +51,23 @@
           check(doc.activeElement === trigger, 'Return focus to the disclosure');
         }
       };
-      // Width alone must not select the sheet.
-      if (desktop) frame.width = 375;
-      trigger.click();
-      const bounds = menu.getBoundingClientRect();
-      if (desktop) {
+      for (const width of [1000, 375]) {
+        frame.width = width;
+        trigger.click();
+        const bounds = menu.getBoundingClientRect();
+        const anchor = trigger.getBoundingClientRect();
         check(win.getComputedStyle(menu).position === 'absolute' &&
-          bounds.top > trigger.getBoundingClientRect().bottom, 'Keep the desktop dropdown');
-      } else {
-        check(win.getComputedStyle(menu).position === 'fixed' &&
-          Math.abs(bounds.bottom - win.innerHeight) < 1, 'Anchor Share to the viewport bottom on touch');
-        check([...menu.children].every(button => button.offsetHeight >= 44), 'Keep large touch targets');
-      }
-      menu.firstElementChild.focus();
-      doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      check(!disclosure.open && doc.activeElement === trigger, 'Escape should close Share and restore focus');
-      trigger.click();
-      if (desktop) {
+          Math.abs(bounds.top - anchor.bottom - 6) < 1 && Math.abs(bounds.right - anchor.right) < 1,
+          'Anchor the dropdown below the Share trigger at ' + width);
+        check(bounds.left >= 0 && bounds.right <= win.innerWidth && bounds.bottom <= win.innerHeight,
+          'Keep the dropdown inside the viewport at ' + width);
+        menu.firstElementChild.focus();
+        doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        check(!disclosure.open && doc.activeElement === trigger, 'Escape should close Share and restore focus');
+        trigger.click();
         doc.querySelector('main').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
-      } else {
-        doc.elementFromPoint(100, 100).click();
-        check(doc.activeElement === trigger, 'Keep focus on Share after backdrop dismissal');
+        check(!disclosure.open, 'An outside pointer should close Share');
       }
-      check(!disclosure.open, 'An outside pointer should close Share');
 
       const colors = [...doc.querySelectorAll('.swatch .value')].map(el => el.textContent);
       await choose('other');
