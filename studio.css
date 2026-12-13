@@ -1678,20 +1678,22 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   cursor: pointer;
 }
 .share-dialog-close:hover { background: #ffffff16; }
-#palette-other-dialog .palette-copy-formats { display: contents; }
-#palette-other-dialog [data-export] {
-  width: 100%;
+.share-format-secondary:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+.share-format-secondary button {
   min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid #ffffff36;
-  border-radius: 8px;
-  background: #1c1c1c;
-  color: inherit;
-  font: 600 15px/1.4 var(--body-font);
-  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: #e5e0db;
+  font: 500 13px/1.4 var(--body-font);
   cursor: pointer;
 }
-#palette-other-dialog [data-export]:hover { border-color: #ffffff70; }
+.share-format-secondary button:hover { text-decoration: underline; }
 #palette-image-name,
 .palette-image-name-edit {
   width: 100%;

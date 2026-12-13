@@ -58,13 +58,9 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   const linkInput = linkDialog.querySelector('input');
   const linkCopy = linkDialog.querySelector('button[type="submit"]');
   let copiedTimer;
-  const otherDialog = document.querySelector('#palette-other-dialog');
-  const openOther = bindShareDialog(otherDialog);
-  const copyFormats = otherDialog.querySelector('.palette-copy-formats').cloneNode(true);
-  copyFormats.classList.add('export-menu');
-  paletteCopy.append(copyFormats);
   const menus = [bar.querySelector('details'), paletteCopy];
-  otherDialog.addEventListener('click', exportPalette);
+  const secondary = formatDialog.querySelector('.share-format-secondary');
+  secondary.addEventListener('click', exportPalette);
   const imageExport = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify, desktop);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
@@ -127,10 +123,10 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   async function exportPalette(event) {
     const action = event.target.closest('[data-export]')?.dataset.export;
     if (!action) return;
-    if (otherDialog.open) otherDialog.close();
+    if (formatDialog.open) formatDialog.close();
     closeMenus(true);
     if (action === 'other') {
-      if (!desktop.matches) return openOther();
+      secondary.hidden = desktop.matches;
       formatSession++;
       formatForm.reset();
       formatCopy.disabled = false;
