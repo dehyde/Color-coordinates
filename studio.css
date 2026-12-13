@@ -1617,29 +1617,6 @@ button.swatch:is(:hover, :focus-visible)::after { opacity: 1; }
   max-height: calc(100dvh - 82px);
   overflow-y: auto;
 }
-/* Match the native sharing path in bindPaletteExports. */
-@media not ((pointer: fine) and (hover: hover)) {
-  /* Tapping the backdrop toggles the same disclosure. */
-  .palette-actions details[open] .share-toggle::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    background: #000a;
-  }
-  .save-share-menu {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100%;
-    max-height: calc(100dvh - 12px);
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    border-radius: 16px 16px 0 0;
-  }
-  .palette-actions .save-share-menu button {
-    min-height: 48px;
-    padding-inline: 12px;
-    font-size: 16px;
-  }
-}
 .share-dialog {
   position: fixed;
   inset: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2) 0 auto;
