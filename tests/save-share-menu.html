@@ -17,7 +17,7 @@
     const menu = doc.querySelector('.save-share-menu');
     const disclosure = menu.closest('details');
     const trigger = disclosure.querySelector('summary');
-    const other = doc.querySelector('#palette-other-dialog');
+    const other = doc.querySelector('#palette-format-dialog');
     let copied, shared, canShare = true;
     Object.defineProperty(win.navigator, 'clipboard', { value: {
       writeText: async value => { copied = value; },
@@ -39,16 +39,32 @@
         trigger.focus();
         trigger.click();
         check(disclosure.open, 'The disclosure should open');
-        let button = menu.querySelector('[data-export="' + action + '"]');
-        if (!button) {
-          menu.querySelector('[data-export="other"]').click();
-          check(other.open && !disclosure.open, 'Open Other options and close the Share menu');
-          button = other.querySelector('[data-export="' + action + '"]');
-        }
-        button.click();
+        menu.querySelector('[data-export="' + action + '"]').click();
         await Promise.resolve();
-        check(!other.open && !disclosure.open && doc.activeElement === trigger, 'Return focus to the disclosure');
+        check(!disclosure.open, 'Close the Share menu');
+        if (action === 'other') {
+          check(other.open && other.querySelector('[value="css"]').checked, 'Open Other with CSS selected');
+        } else {
+          check(doc.activeElement === trigger, 'Return focus to the disclosure');
+        }
       };
+      const colors = [...doc.querySelectorAll('.swatch .value')].map(el => el.textContent);
+      await choose('other');
+      const desktop = win.matchMedia('(pointer: fine) and (hover: hover)').matches;
+      const extras = [...other.querySelectorAll('[data-export]')];
+      check(extras.map(button => button.dataset.export).join() === 'link,png' &&
+        extras.every(button => Boolean(button.offsetWidth) === !desktop), 'Only show secondary actions on touch');
+      other.querySelector('[value="json"]').click();
+      const closed = new Promise(resolve => other.addEventListener('close', resolve, { once: true }));
+      other.querySelector('[type="submit"]').click();
+      await closed;
+      check(JSON.parse(copied).join() === colors.join(), 'JSON should include the current colors');
+      check(doc.activeElement === trigger, 'Return focus after copying');
+      if (desktop) {
+        result.textContent = 'PASS: desktop format dialog and JSON copy.';
+        return;
+      }
+
       await choose('share-link');
       check(Object.keys(shared).join() === 'url', 'Native link sharing should send only the URL');
       check(readSharedPalette(new URL(shared.url).hash).colorCount === 6, 'Share the edited palette');
@@ -57,12 +73,11 @@
       check(copied === shared.url, 'Copy the same URL when native share is unavailable');
       canShare = true;
       copied = null;
-      await choose('link');
+      await choose('other');
+      other.querySelector('[data-export="link"]').click();
+      check(!other.open && doc.activeElement === trigger, 'Return focus after copying the link');
       check(copied === shared.url, 'Keep explicit Copy link available');
 
-      const colors = [...doc.querySelectorAll('.swatch .value')].map(el => el.textContent);
-      await choose('json');
-      check(JSON.parse(copied).join() === colors.join(), 'JSON should include the current colors');
       const inline = doc.querySelector('.palette-copy');
       inline.querySelector('summary').click();
       inline.querySelector('[data-export="css"]').click();
