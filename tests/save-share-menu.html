@@ -35,6 +35,7 @@
       doc.querySelector('#color-increase').click();
       check(!trigger.textContent.trim() && trigger.querySelector('svg'), 'Keep the Share trigger icon-only');
 
+      const desktop = win.matchMedia('(pointer: fine) and (hover: hover)').matches;
       const choose = async action => {
         trigger.focus();
         trigger.click();
@@ -44,51 +45,64 @@
         check(!disclosure.open, 'Close the Share menu');
         if (action === 'other') {
           check(other.open && other.querySelector('[value="css"]').checked, 'Open Other with CSS selected');
+        } else if (desktop && action === 'share-link') {
+          check(doc.querySelector('#palette-link-dialog').open && !shared, 'Keep the desktop link dialog');
         } else {
           check(doc.activeElement === trigger, 'Return focus to the disclosure');
         }
       };
+      // Width alone must not select the sheet.
+      if (desktop) frame.width = 375;
+      trigger.click();
+      const bounds = menu.getBoundingClientRect();
+      if (desktop) {
+        check(win.getComputedStyle(menu).position === 'absolute' &&
+          bounds.top > trigger.getBoundingClientRect().bottom, 'Keep the desktop dropdown');
+      } else {
+        check(win.getComputedStyle(menu).position === 'fixed' &&
+          Math.abs(bounds.bottom - win.innerHeight) < 1, 'Anchor Share to the viewport bottom on touch');
+        check([...menu.children].every(button => button.offsetHeight >= 44), 'Keep large touch targets');
+      }
+      menu.firstElementChild.focus();
+      doc.activeElement.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      check(!disclosure.open && doc.activeElement === trigger, 'Escape should close Share and restore focus');
+      trigger.click();
+      if (desktop) {
+        doc.querySelector('main').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+      } else {
+        doc.elementFromPoint(100, 100).click();
+        check(doc.activeElement === trigger, 'Keep focus on Share after backdrop dismissal');
+      }
+      check(!disclosure.open, 'An outside pointer should close Share');
+
       const colors = [...doc.querySelectorAll('.swatch .value')].map(el => el.textContent);
       await choose('other');
-      const desktop = win.matchMedia('(pointer: fine) and (hover: hover)').matches;
-      const extras = [...other.querySelectorAll('[data-export]')];
-      check(extras.map(button => button.dataset.export).join() === 'link,png' &&
-        extras.every(button => Boolean(button.offsetWidth) === !desktop), 'Only show secondary actions on touch');
+      const buttons = other.querySelectorAll('form button:not(.share-dialog-close)');
+      check(buttons.length === 1 && buttons[0].textContent === 'Copy', 'Only offer Copy in Other');
       other.querySelector('[value="json"]').click();
       const closed = new Promise(resolve => other.addEventListener('close', resolve, { once: true }));
       other.querySelector('[type="submit"]').click();
       await closed;
       check(JSON.parse(copied).join() === colors.join(), 'JSON should include the current colors');
       check(doc.activeElement === trigger, 'Return focus after copying');
+      await choose('share-link');
       if (desktop) {
+        doc.querySelector('#palette-link-dialog').close();
         result.textContent = 'PASS: desktop format dialog and JSON copy.';
         return;
       }
 
-      await choose('share-link');
       check(Object.keys(shared).join() === 'url', 'Native link sharing should send only the URL');
       check(readSharedPalette(new URL(shared.url).hash).colorCount === 6, 'Share the edited palette');
       canShare = false;
       await choose('share-link');
       check(copied === shared.url, 'Copy the same URL when native share is unavailable');
       canShare = true;
-      copied = null;
-      await choose('other');
-      other.querySelector('[data-export="link"]').click();
-      check(!other.open && doc.activeElement === trigger, 'Return focus after copying the link');
-      check(copied === shared.url, 'Keep explicit Copy link available');
-
       const inline = doc.querySelector('.palette-copy');
       inline.querySelector('summary').click();
       inline.querySelector('[data-export="css"]').click();
       check(colors.every((color, i) => copied.includes('--color-' + (i + 1) + ': ' + color)), 'Preserve inline CSS copy');
 
-      trigger.click();
-      trigger.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      check(!disclosure.open, 'Escape should close the panel');
-      trigger.click();
-      doc.querySelector('main').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
-      check(!disclosure.open, 'An outside pointer should close the panel');
       const dialog = doc.querySelector('#palette-image-name-dialog');
       const name = dialog.querySelector('input');
       const edit = dialog.querySelector('.palette-image-name-edit');

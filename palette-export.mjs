@@ -59,9 +59,7 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   const linkCopy = linkDialog.querySelector('button[type="submit"]');
   let copiedTimer;
   const menus = [bar.querySelector('details'), paletteCopy];
-  const secondary = formatDialog.querySelector('.share-format-secondary');
-  secondary.addEventListener('click', exportPalette);
-  const imageExport = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify, desktop);
+  const openImage = bindImageNameDialog(document.querySelector('#palette-image-name-dialog'), getColors, getImageScene, notify, desktop);
   function closeMenus(restoreFocus = false) {
     for (const menu of menus) {
       if (!menu.open) continue;
@@ -123,10 +121,8 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
   async function exportPalette(event) {
     const action = event.target.closest('[data-export]')?.dataset.export;
     if (!action) return;
-    if (formatDialog.open) formatDialog.close();
     closeMenus(true);
     if (action === 'other') {
-      secondary.hidden = desktop.matches;
       formatSession++;
       formatForm.reset();
       formatCopy.disabled = false;
@@ -143,10 +139,8 @@ export function bindPaletteExports(bar, paletteCopy, getColors, getLink, notify,
       linkInput.scrollLeft = 0;
       return;
     }
-    if (action === 'link') return copy(getLink(), 'Editable link');
     if (action === 'css' || action === 'json') return copy(paletteText(getColors(), action), action.toUpperCase() + ' palette');
-    if (action === 'image') return imageExport.open();
-    if (action === 'png') return imageExport.download();
+    if (action === 'image') return openImage();
   }
 }
 
@@ -282,31 +276,19 @@ function bindImageNameDialog(dialog, getColors, getImageScene, notify, desktop) 
     }
   });
 
-  return {
-    open() {
-      const colors = getColors();
-      syncName(colors);
-      showName(savedName ?? suggestedName);
-      swatches.replaceChildren(...colors.map(color => {
-        const swatch = document.createElement('span');
-        swatch.style.backgroundColor = color;
-        return swatch;
-      }));
-      swatches.setAttribute('aria-label', 'Palette colors: ' + colors.join(', '));
-      submission = null;
-      share.disabled = false;
-      status.textContent = '';
-      openDialog();
-    },
-    download() {
-      const colors = getColors();
-      syncName(colors);
-      try {
-        downloadImage(createPaletteImage(colors, getImageScene(), savedName ?? suggestedName));
-        notify('Palette PNG downloaded.');
-      } catch {
-        notify('Could not download the palette image. Please try again.');
-      }
-    },
+  return function openImage() {
+    const colors = getColors();
+    syncName(colors);
+    showName(savedName ?? suggestedName);
+    swatches.replaceChildren(...colors.map(color => {
+      const swatch = document.createElement('span');
+      swatch.style.backgroundColor = color;
+      return swatch;
+    }));
+    swatches.setAttribute('aria-label', 'Palette colors: ' + colors.join(', '));
+    submission = null;
+    share.disabled = false;
+    status.textContent = '';
+    openDialog();
   };
 }

@@ -50,7 +50,7 @@
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
     <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-    <link rel="stylesheet" href="studio.css?v=share-formats" />
+    <link rel="stylesheet" href="studio.css?v=touch-share-sheet" />
   </head>
   <body>
     <header class="top">
@@ -337,10 +337,6 @@
           <label><input class="visually-hidden" type="radio" name="format" value="json"><span>JSON array</span></label>
         </div>
         <button class="palette-image-name-submit" type="submit">Copy</button>
-        <div class="share-format-secondary" hidden>
-          <button type="button" data-export="link">Copy link</button>
-          <button type="button" data-export="png">Download palette PNG</button>
-        </div>
       </form>
     </dialog>
     <dialog id="palette-link-dialog" class="share-dialog" aria-labelledby="palette-link-heading">
@@ -354,6 +350,6 @@
       </form>
     </dialog>
     <canvas id="story-cursor" hidden aria-hidden="true"></canvas>
-    <script type="module" src="studio.mjs?v=share-formats"></script>
+    <script type="module" src="studio.mjs?v=touch-share-sheet"></script>
   </body>
 </html>
