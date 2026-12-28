@@ -72,7 +72,11 @@
       .awwwards-nominee svg { display: block; width: 53.08px; height: 171.358px; }
       #essay:not([hidden]) ~ .awwwards-nominee { display: none; }
       @media (max-width: 720px) {
-        .awwwards-nominee { top: max(70px, 8%); transform: none; border-radius: 5px 0 0 5px; }
+        /* Vertically centred between the header's bottom edge (60px) and the cube's
+           top-right corner. The plot centres the model 24px above the middle and
+           scales it to width/3.65, so that corner sits at 50dvh - 24px - 33.4vw and
+           the middle of the band is 25dvh + 18px - 16.7vw at any phone height. */
+        .awwwards-nominee { top: calc(25dvh + 18px - 16.7vw); transform: translateY(-50%); border-radius: 5px 0 0 5px; }
         .awwwards-nominee svg { width: 37.2px; height: 120px; }
       }
     </style>
